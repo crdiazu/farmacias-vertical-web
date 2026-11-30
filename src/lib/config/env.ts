@@ -7,7 +7,7 @@ const envSchema = z.object({
   STORE_REGULATORY_MODE: z.enum(['PRE_ISP', 'FULL_ISP']).default('PRE_ISP'),
   CATALOG_PROVIDER: z.enum(['prisma', 'seed', 'shopify']).default('prisma'),
   GOOGLE_SHEETS_CSV_URL: z.string().optional(),
-  NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().default('56900000000'),
+  NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().default('56949438288'),
   NEXT_PUBLIC_CHAT_PROVIDER: z.enum(['none', 'crisp', 'tawk', 'custom']).default('none'),
   NEXT_PUBLIC_GTM_ID: z.string().optional(),
 });
@@ -37,7 +37,11 @@ export function getAppConfig() {
     STORE_REGULATORY_MODE: process.env.STORE_REGULATORY_MODE || 'PRE_ISP',
     CATALOG_PROVIDER: process.env.CATALOG_PROVIDER || 'prisma',
     GOOGLE_SHEETS_CSV_URL: process.env.GOOGLE_SHEETS_CSV_URL,
-    NEXT_PUBLIC_WHATSAPP_NUMBER: process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '56900000000',
+    NEXT_PUBLIC_WHATSAPP_NUMBER:
+      process.env.NEXT_PUBLIC_WHATSAPP_NUMBER &&
+      process.env.NEXT_PUBLIC_WHATSAPP_NUMBER !== '56900000000'
+        ? process.env.NEXT_PUBLIC_WHATSAPP_NUMBER
+        : '56949438288',
     NEXT_PUBLIC_CHAT_PROVIDER: process.env.NEXT_PUBLIC_CHAT_PROVIDER || 'none',
     NEXT_PUBLIC_GTM_ID: process.env.NEXT_PUBLIC_GTM_ID,
   });
@@ -50,7 +54,7 @@ export function getAppConfig() {
       STORE_REGULATORY_MODE: 'PRE_ISP' as RegulatoryMode,
       CATALOG_PROVIDER: 'seed' as CatalogProvider,
       GOOGLE_SHEETS_CSV_URL: undefined,
-      NEXT_PUBLIC_WHATSAPP_NUMBER: '56900000000',
+      NEXT_PUBLIC_WHATSAPP_NUMBER: '56949438288',
       NEXT_PUBLIC_CHAT_PROVIDER: 'none' as const,
       NEXT_PUBLIC_GTM_ID: undefined,
     };

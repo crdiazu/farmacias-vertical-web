@@ -47,13 +47,15 @@ export const metadata: Metadata = {
     locale: 'es_CL',
     url: '/',
     siteName: 'Farmacias Vertical',
-    title: 'Farmacias Vertical — Maqueta E-Commerce Chile',
-    description: 'Dermocosmética, cuidado personal, vitaminas y orientación farmacéutica en mesón.',
+    title: 'Farmacias Vertical | Precios que alivian · Dermocosmética y Bienestar',
+    description:
+      'Dermocosmética original, cuidado personal, vitaminas y despacho a todo Chile por Starken y Blue Express.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Farmacias Vertical — Maqueta E-Commerce Chile',
-    description: 'Dermocosmética, cuidado personal, vitaminas y orientación farmacéutica en mesón.',
+    title: 'Farmacias Vertical | Precios que alivian · Dermocosmética y Bienestar',
+    description:
+      'Dermocosmética original, cuidado personal, vitaminas y despacho a todo Chile por Starken y Blue Express.',
   },
 };
 
@@ -78,7 +80,7 @@ export default async function RootLayout({
             footer={<Footer />}
             overlays={
               <>
-                <CartDrawer />
+                <CartDrawer whatsappNumber={config.NEXT_PUBLIC_WHATSAPP_NUMBER} />
                 <WhatsAppButton phoneNumber={config.NEXT_PUBLIC_WHATSAPP_NUMBER} />
               </>
             }

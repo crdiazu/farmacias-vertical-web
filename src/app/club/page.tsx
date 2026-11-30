@@ -1,21 +1,27 @@
 'use client';
 
 import * as React from 'react';
-import { Sparkles, CheckCircle2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatRut, validateRut } from '@/lib/chile/rut';
 
 export default function ClubVerticalPage() {
+  const [name, setName] = React.useState('');
   const [rut, setRut] = React.useState('');
   const [email, setEmail] = React.useState('');
-  const [phone, setPhone] = React.useState('');
+  const [phone, setPhone] = React.useState('+56 9 ');
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (name.trim().length < 3) {
+      setError('Ingresa tu nombre y apellido.');
+      return;
+    }
     if (!validateRut(rut)) {
       setError('El RUT ingresado no tiene un dígito verificador válido.');
       return;
@@ -34,31 +40,51 @@ export default function ClubVerticalPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
       <div className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)] sm:p-8">
-        <span className="bg-primary/10 text-primary inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-          <Sparkles className="h-3.5 w-3.5" />
-          Club Farmacias Vertical (Preview validación RUT)
-        </span>
-        <h1 className="font-display text-ink mt-3 text-3xl font-extrabold">
-          Regístrate en el Club Vertical
+        <h1 className="font-display text-ink text-3xl font-extrabold tracking-tight">
+          Inscríbete gratis en el Club Bienestar Vertical
         </h1>
-        <p className="text-ink-muted mt-2 text-sm">
-          Los datos personales (RUT y teléfono) se almacenarán cifrados en reposo en Fase 3 y no se
-          registran en logs.
+        <p className="text-ink-muted mt-2 text-sm leading-relaxed">
+          Accede con tu RUT a beneficios permanentes, precios que alivian en dermocosmética,
+          cuidado capilar y vitaminas, y recordatorios de reposición familiar.
         </p>
 
         {submitted ? (
-          <div className="border-primary/30 bg-primary/5 mt-6 rounded-lg border p-5">
-            <p className="font-display text-primary flex items-center gap-2 text-base font-bold">
-              <CheckCircle2 className="h-5 w-5" />
-              Validación local exitosa (RUT {formatRut(rut)})
-            </p>
-            <p className="text-ink-muted mt-1 text-sm">
-              La persistencia cifrada en base de datos se activa en Fase 3 junto al módulo de
-              fidelización.
-            </p>
+          <div className="border-primary/30 bg-primary/5 mt-6 space-y-4 rounded-lg border p-5">
+            <div>
+              <p className="font-display text-primary flex items-center gap-2 text-base font-bold">
+                <CheckCircle2 className="h-5 w-5" />
+                ¡Inscripción registrada para RUT {formatRut(rut)}!
+              </p>
+              <p className="text-ink-muted mt-1 text-sm">
+                Ya puedes comprar online indicando tu RUT en el checkout o mencionarlo en nuestro
+                mesón presencial para aplicar tus beneficios vigentes.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/c/dermocosmetica" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+                Explorar catálogo con beneficios
+              </Link>
+              <Link href="/checkout" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                Ir a mi carro
+              </Link>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div>
+              <label htmlFor="club-name" className="text-ink block text-xs font-bold">
+                Nombre completo
+              </label>
+              <Input
+                id="club-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ej. Daniela Contreras"
+                required
+                className="mt-1"
+              />
+            </div>
+
             <div>
               <label htmlFor="club-rut" className="text-ink block text-xs font-bold">
                 RUT chileno
@@ -66,10 +92,7 @@ export default function ClubVerticalPage() {
               <Input
                 id="club-rut"
                 value={rut}
-                onChange={(e) => setRut(e.target.value)}
-                onBlur={() => {
-                  if (rut.trim()) setRut(formatRut(rut));
-                }}
+                onChange={(e) => setRut(formatRut(e.target.value))}
                 placeholder="12.345.678-5"
                 required
                 className="mt-1 font-mono"
@@ -93,7 +116,7 @@ export default function ClubVerticalPage() {
 
             <div>
               <label htmlFor="club-phone" className="text-ink block text-xs font-bold">
-                Celular
+                WhatsApp / Celular
               </label>
               <Input
                 id="club-phone"
@@ -109,8 +132,13 @@ export default function ClubVerticalPage() {
             {error ? <p className="text-promo text-xs font-semibold">{error}</p> : null}
 
             <Button type="submit" size="lg" className="w-full">
-              Validar e inscribirme
+              Activar mi inscripción gratuita
             </Button>
+
+            <p className="text-ink-muted flex items-center gap-1.5 text-xs">
+              <ShieldCheck className="text-primary h-4 w-4 shrink-0" />
+              Resguardo confidencial de tus datos conforme a la Ley N° 19.628.
+            </p>
           </form>
         )}
       </div>

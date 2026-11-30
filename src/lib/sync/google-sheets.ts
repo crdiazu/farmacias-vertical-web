@@ -92,7 +92,7 @@ export function sanitizeProductImageUrl(rawUrl: string | undefined, categoryName
   const trimmed = (rawUrl ?? '').trim();
   if (!trimmed) return fallback;
 
-  if (trimmed.startsWith('/placeholders/')) {
+  if (trimmed.startsWith('/placeholders/') || trimmed.startsWith('/products/')) {
     return trimmed;
   }
 

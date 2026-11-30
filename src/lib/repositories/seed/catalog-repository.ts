@@ -74,7 +74,7 @@ export class SeedCatalogRepository implements CatalogRepository {
       {
         categorySlug: 'dermocosmetica',
         title: 'Dermocosmética destacada',
-        subtitle: 'Cuidado facial, hidratación y fotoprotección diaria (productos de muestra)',
+        subtitle: 'Cuidado facial clínico, antiedad, despigmentantes y fotoprotección diaria',
         ctaHref: '/c/dermocosmetica',
         products: byCategory('dermocosmetica'),
       },

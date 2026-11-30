@@ -2,39 +2,74 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, Trash2, Truck, FileCheck2 } from 'lucide-react';
+import {
+  Minus,
+  Plus,
+  ShoppingBag,
+  Trash2,
+  Truck,
+  FileCheck2,
+  MessageCircle,
+  ArrowRight,
+} from 'lucide-react';
 import { useCart } from '@/components/cart/CartProvider';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { formatClp } from '@/lib/chile/format';
+import {
+  buildWhatsAppQuickCartMessage,
+  buildWhatsAppUrl,
+  FREE_RM_SHIPPING_THRESHOLD_CLP,
+} from '@/lib/orders/whatsapp-order';
 
-const FREE_SHIPPING_THRESHOLD_CLP = 30000;
+interface CartDrawerProps {
+  whatsappNumber?: string;
+}
 
-export function CartDrawer() {
+export function CartDrawer({ whatsappNumber = '56949438288' }: CartDrawerProps) {
   const { items, isOpen, closeCart, subtotalClp, requiresRx, updateQuantity, removeItem } =
     useCart();
 
-  const remainingForFreeShipping = Math.max(0, FREE_SHIPPING_THRESHOLD_CLP - subtotalClp);
-  const progressPct = Math.min(100, Math.round((subtotalClp / FREE_SHIPPING_THRESHOLD_CLP) * 100));
+  const remainingForFreeShipping = Math.max(0, FREE_RM_SHIPPING_THRESHOLD_CLP - subtotalClp);
+  const progressPct = Math.min(
+    100,
+    Math.round((subtotalClp / FREE_RM_SHIPPING_THRESHOLD_CLP) * 100),
+  );
+
+  const quickWhatsAppUrl =
+    items.length > 0
+      ? buildWhatsAppUrl(
+          whatsappNumber,
+          buildWhatsAppQuickCartMessage(
+            items.map((item) => ({
+              name: item.name,
+              variantLabel: item.variantLabel,
+              priceClp: item.priceClp,
+              quantity: item.quantity,
+            })),
+            subtotalClp,
+          ),
+        )
+      : '#';
 
   return (
     <Sheet
       open={isOpen}
       onClose={closeCart}
       title="Tu Carro de Compras"
-      description="Precios en pesos chilenos (CLP) · Retiro en mesón o despacho"
+      description="Precios que alivian · Retiro gratis en mesón o envío Starken / Blue Express"
     >
       <div className="flex h-full flex-col">
         <div className="border-border bg-surface-muted/60 border-b px-5 py-3">
           <div className="text-ink flex items-center gap-2 text-xs font-medium">
             <Truck className="text-primary h-4 w-4 shrink-0" />
             {remainingForFreeShipping === 0 ? (
-              <span>¡Tienes envío gratis en comunas habilitadas de la RM!</span>
+              <span>¡Tienes despacho gratis a domicilio en Región Metropolitana!</span>
             ) : (
               <span>
                 Te faltan{' '}
                 <strong className="font-mono">{formatClp(remainingForFreeShipping)}</strong> para
-                envío gratis RM (referencial)
+                envío gratis RM (o elige Starken / Blue Express a regiones)
               </span>
             )}
           </div>
@@ -50,13 +85,13 @@ export function CartDrawer() {
           <div className="border-isp/30 bg-isp/5 text-ink mx-5 mt-4 flex items-start gap-2.5 rounded-[var(--radius-control)] border p-3 text-xs">
             <FileCheck2 className="text-isp mt-0.5 h-4 w-4 shrink-0" />
             <p>
-              Tu carro incluye productos con requerimiento de receta médica. Deberás adjuntar el
-              documento para revisión farmacéutica en el checkout.
+              Tu carro incluye productos sujetos a validación farmacéutica de receta médica antes
+              del despacho o retiro.
             </p>
           </div>
         ) : null}
 
-        <div className="flex-1 space-y-3 px-5 py-4">
+        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center py-12 text-center">
               <ShoppingBag className="text-ink-muted/40 h-12 w-12" />
@@ -64,8 +99,8 @@ export function CartDrawer() {
                 Tu carro está vacío
               </p>
               <p className="text-ink-muted mt-1 max-w-xs text-sm">
-                Explora dermocosmética, cuidado capilar, higiene y vitaminas disponibles para
-                despacho o retiro en local.
+                Explora dermocosmética, cuidado capilar, higiene y vitaminas disponibles con
+                despacho a todo Chile o retiro sin costo en mesón.
               </p>
               <Button className="mt-5" onClick={closeCart}>
                 Explorar catálogo
@@ -145,11 +180,12 @@ export function CartDrawer() {
         {items.length > 0 ? (
           <div className="border-border bg-surface border-t p-5">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-ink-muted">Subtotal estimado</span>
+              <span className="text-ink-muted">Subtotal productos</span>
               <span className="text-ink font-mono text-lg font-bold">{formatClp(subtotalClp)}</span>
             </div>
             <p className="text-ink-muted mt-1 text-xs">
-              El costo de despacho por comuna se calcula en el checkout.
+              Elige retiro gratis en mesón o despacho RM / Starken / Blue Express en el siguiente
+              paso.
             </p>
             <div className="mt-4 grid gap-2">
               <Link
@@ -157,8 +193,22 @@ export function CartDrawer() {
                 onClick={closeCart}
                 className={buttonVariants({ variant: 'primary', size: 'lg', className: 'w-full' })}
               >
-                Ir al checkout (Fase 3)
+                Finalizar compra
+                <ArrowRight className="h-4 w-4" />
               </Link>
+              <a
+                href={quickWhatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({
+                  variant: 'secondary',
+                  size: 'md',
+                  className: 'w-full',
+                })}
+              >
+                <MessageCircle className="h-4 w-4" />
+                Pedir directo por WhatsApp
+              </a>
               <button
                 type="button"
                 onClick={closeCart}
