@@ -14,7 +14,7 @@ interface StoreShellProps {
 export function StoreShell({ announcement, header, footer, overlays, children }: StoreShellProps) {
   const pathname = usePathname();
 
-  if (pathname?.startsWith('/propuesta')) {
+  if (pathname?.startsWith('/propuesta') || pathname?.startsWith('/brief')) {
     return <>{children}</>;
   }
 

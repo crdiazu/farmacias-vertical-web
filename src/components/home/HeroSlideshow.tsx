@@ -8,7 +8,6 @@ import { buttonVariants } from '@/components/ui/button';
 
 interface HeroSlide {
   id: string;
-  eyebrow: string;
   title: string;
   description: string;
   ctaLabel: string;
@@ -19,30 +18,27 @@ interface HeroSlide {
 const SLIDES: HeroSlide[] = [
   {
     id: 'slide-dermo',
-    eyebrow: 'Dermocosmética & Cuidado Diario',
-    title: 'Tu farmacia cercana, ahora con tienda online rápida y clara.',
+    title: 'Precios que alivian, con despacho rápido donde estés.',
     description:
-      'Explora dermocosmética, higiene, cuidado capilar y vitaminas disponibles hoy para compra directa con retiro en mesón o despacho.',
-    ctaLabel: 'Ver Dermocosmética',
+      'Dermocosmética, higiene, cuidado capilar y bienestar disponibles hoy con retiro en mesón o envío por Starken y Blue Express a comunas con o sin farmacia.',
+    ctaLabel: 'Explorar Dermocosmética',
     ctaHref: '/c/dermocosmetica',
     imageUrl: '/placeholders/hero-dermo.svg',
   },
   {
     id: 'slide-bienestar',
-    eyebrow: 'Vitaminas, Minerales & Botiquín',
-    title: 'Bienestar cotidiano con respaldo farmacéutico profesional.',
+    title: 'Bienestar cotidiano con respaldo farmacéutico real.',
     description:
-      'Catálogo demostrativo preparado para sincronización ágil de inventario, precios en CLP y atención personalizada.',
-    ctaLabel: 'Explorar Bienestar',
+      'Catálogo conectado con stock actualizado en CLP, orientación profesional y cobertura nacional de última milla.',
+    ctaLabel: 'Ver Vitaminas y Bienestar',
     ctaHref: '/c/vitaminas-bienestar',
     imageUrl: '/placeholders/hero-bienestar.svg',
   },
   {
     id: 'slide-programas',
-    eyebrow: 'Club Vertical & Convenios',
     title: 'Beneficios para vecinos y convenios locales con tu RUT.',
     description:
-      'Regístrate en el Club Vertical o revisa nuestras plantillas de programas y descuentos preferenciales.',
+      'Inscríbete en el Club Vertical y accede a descuentos preferenciales en reposición mensual y cuidado familiar.',
     ctaLabel: 'Conocer Club Vertical',
     ctaHref: '/club',
     imageUrl: '/placeholders/hero-isp.svg',
@@ -86,14 +82,11 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
               className="object-cover"
             />
             <div className="relative z-10 flex h-full min-h-[320px] max-w-xl flex-col justify-between p-6 sm:min-h-[360px] sm:p-9">
-              <div>
-                <span className="inline-block rounded-full bg-white/15 px-3 py-1 text-xs font-bold tracking-wider text-emerald-200 uppercase backdrop-blur-xs">
-                  {currentSlide.eyebrow}
-                </span>
-                <h1 className="font-display mt-4 text-2xl leading-tight font-extrabold sm:text-4xl">
+              <div className="pt-1">
+                <h1 className="font-display text-2xl leading-[1.15] font-extrabold tracking-tight sm:text-4xl">
                   {currentSlide.title}
                 </h1>
-                <p className="mt-3 text-sm leading-relaxed text-slate-200 sm:text-base">
+                <p className="mt-3.5 max-w-[54ch] text-sm leading-relaxed text-slate-200 sm:text-base">
                   {currentSlide.description}
                 </p>
               </div>
@@ -104,7 +97,7 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
                   className={buttonVariants({
                     variant: 'primary',
                     size: 'lg',
-                    className: 'bg-emerald-600 hover:bg-emerald-500',
+                    className: 'bg-brand-cyan text-ink font-bold shadow-sm hover:bg-[#3aa0ae]',
                   })}
                 >
                   {currentSlide.ctaLabel}
@@ -116,7 +109,7 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
                     type="button"
                     aria-label="Banner anterior"
                     onClick={() => setActive((prev) => (prev - 1 + SLIDES.length) % SLIDES.length)}
-                    className="rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+                    className="rounded-full bg-white/15 p-2 text-white transition-colors hover:bg-white/25"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -134,7 +127,7 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
                         aria-label={`Ir a banner ${idx + 1}`}
                         onClick={() => setActive(idx)}
                         className={`h-2 rounded-full transition-all ${
-                          idx === active ? 'w-6 bg-white' : 'w-2 bg-white/40'
+                          idx === active ? 'bg-brand-cyan w-6' : 'w-2 bg-white/40'
                         }`}
                       />
                     ))}
@@ -143,7 +136,7 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
                     type="button"
                     aria-label="Banner siguiente"
                     onClick={() => setActive((prev) => (prev + 1) % SLIDES.length)}
-                    className="rounded-full bg-white/15 p-2 text-white hover:bg-white/25"
+                    className="rounded-full bg-white/15 p-2 text-white transition-colors hover:bg-white/25"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -155,20 +148,24 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
 
         <aside
           id="atencion-meson"
-          className="border-isp/25 bg-surface flex flex-col justify-between rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)] lg:col-span-4"
+          className="border-border bg-surface flex flex-col justify-between rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)] lg:col-span-4"
         >
           <div>
-            <div className="bg-isp/10 text-isp inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-              <ShieldCheck className="h-4 w-4" />
-              Acreditación ISP en curso
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="font-display text-ink text-xl leading-snug font-extrabold">
+                Medicamentos disponibles en mesón presencial
+              </h2>
+              <span
+                className="bg-isp/10 text-isp shrink-0 rounded-lg p-2"
+                title="Habilitación ISP en curso"
+              >
+                <ShieldCheck className="h-5 w-5" />
+              </span>
             </div>
-            <h2 className="font-display text-ink mt-3 text-xl font-extrabold">
-              Medicamentos disponibles en mesón presencial
-            </h2>
-            <p className="text-ink-muted mt-2 text-sm leading-relaxed">
-              Hoy puedes comprar online toda nuestra línea de{' '}
-              <strong className="text-ink">dermocosmética, cuidado personal y vitaminas</strong>. La
-              venta web de medicamentos se encuentra en proceso de habilitación ante el ISP (DS N°
+            <p className="text-ink-muted mt-2.5 text-sm leading-relaxed">
+              Hoy compras online toda nuestra línea de{' '}
+              <strong className="text-ink">dermocosmética, cuidado personal y bienestar</strong>. El
+              expendio web de medicamentos se encuentra en proceso de habilitación ante el ISP (DS N°
               466 / Decreto N° 58).
             </p>
           </div>
@@ -178,7 +175,7 @@ export function HeroSlideshow({ whatsappNumber }: HeroSlideshowProps) {
               href={wspHref}
               target={wspHref.startsWith('http') ? '_blank' : undefined}
               rel={wspHref.startsWith('http') ? 'noopener noreferrer' : undefined}
-              className={buttonVariants({ variant: 'secondary', size: 'md', className: 'w-full' })}
+              className={buttonVariants({ variant: 'primary', size: 'md', className: 'w-full' })}
             >
               <MessageCircle className="h-4 w-4" />
               Consultar fármaco en mesón

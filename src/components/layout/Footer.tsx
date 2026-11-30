@@ -3,6 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { PhoneCall, ExternalLink, ShieldAlert, MailCheck } from 'lucide-react';
+import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
@@ -38,10 +39,10 @@ export function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
-            <h3 className="font-display text-lg font-bold text-white">Farmacias Vertical</h3>
+            <BrandLogo variant="dark" />
             <p className="text-sm leading-relaxed text-slate-300">
-              Farmacia comunitaria enfocada en dermocosmética, bienestar y atención farmacéutica
-              cercana en mesón y canales digitales.
+              <strong>Precios que alivian.</strong> Farmacia comunitaria enfocada en dermocosmética,
+              bienestar y atención farmacéutica cercana en mesón y canales digitales.
             </p>
             <div className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs text-slate-300">
               <p className="font-semibold text-white">Sucursal Física (Placeholder)</p>

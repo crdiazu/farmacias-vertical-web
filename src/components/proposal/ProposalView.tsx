@@ -72,7 +72,7 @@ const PAYMENT_SCHEDULE = [
     uf: '4 UF',
     clp: '~$165.400 CLP',
     deliverable:
-      'Plataforma inicial operativa + creación de correos corporativos + carga de 50 productos curados + conexión farmaciasvertical.cl + seguridad SSL + Google Maps (GEO SEO).',
+      'Plataforma inicial operativa + resguardo de correos activos + Gmail Operativo web + 50 productos reales (escalable hasta 500 en Etapa 1) + conexión farmaciasvertical.cl + Google Maps (GEO SEO) + despacho Starken/Blue Express.',
   },
   {
     phase: 'Mes 2 · Diciembre',
@@ -121,6 +121,10 @@ export function ProposalView() {
             </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link href="/brief" className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+              <FileCheck2 className="h-4 w-4" />
+              Ir al Brief de Inicio
+            </Link>
             <Link href="/" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
               <Globe className="text-primary h-4 w-4" />
               Ver Maqueta Tienda
@@ -129,15 +133,6 @@ export function ProposalView() {
               <Printer className="h-4 w-4" />
               Imprimir / Guardar PDF
             </Button>
-            <a
-              href="https://wa.me/56949438288?text=Hola%20Cristi%C3%A1n%2C%20revis%C3%A9%20la%20propuesta%20de%20Farmacias%20Vertical."
-              target="_blank"
-              rel="noopener noreferrer"
-              className={buttonVariants({ variant: 'primary', size: 'sm' })}
-            >
-              <MessageCircle className="h-4 w-4" />
-              WhatsApp
-            </a>
           </div>
         </div>
       </div>
@@ -173,7 +168,10 @@ export function ProposalView() {
             </div>
             <div>
               <p className="text-ink-muted font-bold tracking-wider uppercase">Atención</p>
-              <p className="text-ink mt-0.5 font-semibold">Giordan Miranda (Contador Auditor)</p>
+              <p className="text-ink mt-0.5 font-semibold">Paulina Albarrán Araneda</p>
+              <p className="text-ink-muted font-mono text-[11px]">paulinaalbarrana@gmail.com</p>
+              <p className="text-ink mt-1 font-semibold">Giordan Miranda Vidal</p>
+              <p className="text-ink-muted font-mono text-[11px]">giordan_miranda@hotmail.com</p>
             </div>
             <div>
               <p className="text-ink-muted font-bold tracking-wider uppercase">Consultoría</p>
@@ -251,13 +249,13 @@ export function ProposalView() {
         {/* 1. Estrategia en Dos Etapas */}
         <section className="space-y-4">
           <div>
-            <p className="text-primary text-xs font-bold tracking-wider uppercase">Sección 1</p>
             <h2 className="font-display text-ink text-2xl font-extrabold">
               Estrategia en Dos Etapas (Cero Gastos Duplicados)
             </h2>
             <p className="text-ink-muted mt-1 text-sm">
-              Aprovechamos el dominio <strong>farmaciasvertical.cl</strong> (NIC.cl), su hosting de
-              correos actual y su sistema <strong>ERP GOLAN</strong> en una transición ordenada.
+              Aprovechamos el dominio <strong>farmaciasvertical.cl</strong> (NIC.cl), su hosting con
+              correos activos y su sistema <strong>ERP GOLAN</strong> sobre una arquitectura de{' '}
+              <strong>3 bases de datos interconectadas</strong> (Productos, Clientes y Ventas).
             </p>
           </div>
 
@@ -265,31 +263,33 @@ export function ProposalView() {
             <Card className="p-6">
               <Badge variant="primary">Etapa 1 · Semana 1–2</Badge>
               <h3 className="font-display text-ink mt-3 text-xl font-bold">
-                Salida Rápida, Correos y Venta Libre de Restricción ISP
+                Salida Rápida, Gmail Operativo y Venta Libre de Restricción ISP
               </h3>
               <p className="text-ink-muted mt-1.5 text-xs font-semibold">
-                Objetivo: Empezar a vender online de inmediato y estrenar imagen profesional.
+                Objetivo: Empezar a vender online de inmediato y llegar a comunas sin farmacia.
               </p>
               <ul className="text-ink mt-4 space-y-2.5 text-sm">
                 <li className="flex items-start gap-2">
                   <Mail className="text-primary mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    <strong>Correos Corporativos desde cero (Valor Agregado):</strong> contacto@,
-                    ventas@ y recetas@farmaciasvertical.cl configurados sin caer en spam.
+                    <strong>Correos Resguardados + Gmail Operativo:</strong> Mantenemos intactos sus
+                    correos @farmaciasvertical.cl actuales y creamos un Gmail exclusivo del proyecto
+                    web (donde viven Stock Sheets, Maps, redes y licencias).
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <Store className="text-primary mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    <strong>Tienda en farmaciasvertical.cl:</strong> Buscador instantáneo,
-                    categorías claras y certificado SSL (candado verde).
+                    <strong>Tienda en farmaciasvertical.cl + Última Milla:</strong> Buscador
+                    instantáneo, certificado SSL y despacho por <strong>Starken / Blue Express</strong>{' '}
+                    a comunas con o sin farmacia física.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <TrendingUp className="text-primary mt-0.5 h-4 w-4 shrink-0" />
                   <span>
-                    <strong>50 productos curados + Planilla Google Sheets:</strong> Actualizas
-                    precios y stock desde el celular (Dermocosmética, Capilar, Higiene e Insumos).
+                    <strong>50 productos iniciales (hasta 500 en Etapa 1):</strong> Conectados a
+                    Google Sheets para actualizar precios y stock desde el celular.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -350,8 +350,7 @@ export function ProposalView() {
         <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)] sm:p-8 print:shadow-none">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-secondary text-xs font-bold tracking-wider uppercase">Sección 2</p>
-              <h2 className="font-display text-ink mt-1 text-2xl font-extrabold">
+              <h2 className="font-display text-ink text-2xl font-extrabold">
                 Cómo se Conectan las Partes (Flujo Operativo y Contable)
               </h2>
               <p className="text-ink-muted mt-1 text-sm">

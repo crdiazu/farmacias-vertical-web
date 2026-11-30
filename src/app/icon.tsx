@@ -15,23 +15,16 @@ export default function Icon() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#0F4C81',
+        backgroundColor: '#1F2A2E',
         borderRadius: '8px',
-        color: '#FFFFFF',
-        fontSize: '20px',
-        fontWeight: 900,
       }}
     >
-      <div
-        style={{
-          width: '5px',
-          height: '20px',
-          backgroundColor: '#10B981',
-          borderRadius: '3px',
-          marginRight: '4px',
-        }}
-      />
-      +
+      <svg width="24" height="22" viewBox="0 0 36 32" fill="none">
+        <path d="M2 29L7.5 16L13 29H2Z" fill="#45ABB8" />
+        <path d="M18 3L23.5 14L19 18L14 14L18 3Z" fill="#45ABB8" />
+        <path d="M11 29L14.5 18L19 21.5L23.5 16L29 29H11Z" fill="#45ABB8" />
+        <path d="M26.5 16L30 12L35 29H31L26.5 16Z" fill="#45ABB8" />
+      </svg>
     </div>,
     {
       ...size,
