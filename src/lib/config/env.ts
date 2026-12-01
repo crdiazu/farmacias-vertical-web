@@ -10,10 +10,16 @@ const envSchema = z.object({
   NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().default('56949438288'),
   NEXT_PUBLIC_CHAT_PROVIDER: z.enum(['none', 'crisp', 'tawk', 'custom']).default('none'),
   NEXT_PUBLIC_GTM_ID: z.string().optional(),
+  PAYMENT_GATEWAY_ENV: z.enum(['integration', 'production']).default('integration'),
+  TBK_COMMERCE_CODE: z.string().optional(),
+  TBK_API_KEY_SECRET: z.string().optional(),
+  FLOW_API_KEY: z.string().optional(),
+  FLOW_SECRET_KEY: z.string().optional(),
 });
 
 export type RegulatoryMode = 'PRE_ISP' | 'FULL_ISP';
 export type CatalogProvider = 'prisma' | 'seed' | 'shopify';
+export type PaymentGatewayEnv = 'integration' | 'production';
 
 function resolveSiteUrl(): string {
   if (process.env.NEXT_PUBLIC_SITE_URL) {
@@ -44,6 +50,11 @@ export function getAppConfig() {
         : '56949438288',
     NEXT_PUBLIC_CHAT_PROVIDER: process.env.NEXT_PUBLIC_CHAT_PROVIDER || 'none',
     NEXT_PUBLIC_GTM_ID: process.env.NEXT_PUBLIC_GTM_ID,
+    PAYMENT_GATEWAY_ENV: process.env.PAYMENT_GATEWAY_ENV || 'integration',
+    TBK_COMMERCE_CODE: process.env.TBK_COMMERCE_CODE,
+    TBK_API_KEY_SECRET: process.env.TBK_API_KEY_SECRET,
+    FLOW_API_KEY: process.env.FLOW_API_KEY,
+    FLOW_SECRET_KEY: process.env.FLOW_SECRET_KEY,
   });
 
   if (!parsed.success) {
@@ -57,6 +68,11 @@ export function getAppConfig() {
       NEXT_PUBLIC_WHATSAPP_NUMBER: '56949438288',
       NEXT_PUBLIC_CHAT_PROVIDER: 'none' as const,
       NEXT_PUBLIC_GTM_ID: undefined,
+      PAYMENT_GATEWAY_ENV: 'integration' as PaymentGatewayEnv,
+      TBK_COMMERCE_CODE: undefined,
+      TBK_API_KEY_SECRET: undefined,
+      FLOW_API_KEY: undefined,
+      FLOW_SECRET_KEY: undefined,
     };
   }
 

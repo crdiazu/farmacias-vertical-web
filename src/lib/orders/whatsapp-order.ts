@@ -4,7 +4,12 @@ import type { SaleConditionCode } from '@/lib/regulatory/isp';
 
 export type DeliveryMethodCode = 'STORE_PICKUP' | 'LOCAL_DELIVERY' | 'NATIONAL_COURIER';
 export type CourierPartnerCode = 'STARKEN' | 'BLUE_EXPRESS';
-export type PaymentMethodCode = 'BANK_TRANSFER' | 'PAYMENT_LINK' | 'PAY_AT_COUNTER';
+export type PaymentMethodCode =
+  | 'WEBPAY_PLUS'
+  | 'FLOW'
+  | 'BANK_TRANSFER'
+  | 'PAYMENT_LINK'
+  | 'PAY_AT_COUNTER';
 
 export const FREE_RM_SHIPPING_THRESHOLD_CLP = 30000;
 export const FREE_REGIONAL_CENTRO_THRESHOLD_CLP = 55000;
@@ -48,6 +53,10 @@ export interface SavedOrderRecord extends CreateOrderInput {
   shippingClp: number;
   totalClp: number;
   persistedInDb: boolean;
+  paymentStatus?: 'PENDING' | 'AUTHORIZED' | 'REJECTED' | 'CANCELLED';
+  authorizationCode?: string;
+  cardLast4?: string;
+  paymentTypeLabel?: string;
 }
 
 export const DELIVERY_METHOD_LABELS: Record<DeliveryMethodCode, string> = {
@@ -62,8 +71,10 @@ export const COURIER_LABELS: Record<CourierPartnerCode, string> = {
 };
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodCode, string> = {
+  WEBPAY_PLUS: 'Webpay Plus (Débito, Crédito y Prepago)',
+  FLOW: 'Flow.cl (Tarjetas, Mach y Transferencia)',
   BANK_TRANSFER: 'Transferencia bancaria electrónica',
-  PAYMENT_LINK: 'Link de pago seguro (crédito / débito)',
+  PAYMENT_LINK: 'Link de pago asistido por WhatsApp',
   PAY_AT_COUNTER: 'Pago directo al retirar en mesón',
 };
 
@@ -169,6 +180,14 @@ export function buildWhatsAppOrderMessage(order: SavedOrderRecord): string {
     `- *TOTAL A PAGAR: ${formatClp(order.totalClp)}*`,
     `- Medio de pago elegido: ${PAYMENT_METHOD_LABELS[order.paymentMethod]}`,
   );
+
+  if (order.paymentStatus === 'AUTHORIZED') {
+    lines.push(
+      `- Estado pago online: *PAGADO APROBADO* (Cód. Aut: ${order.authorizationCode ?? 'OK'}${
+        order.cardLast4 ? `, Tarjeta **** ${order.cardLast4}` : ''
+      })`,
+    );
+  }
 
   if (order.orderNotes) {
     lines.push('', `*Nota del cliente:* ${order.orderNotes}`);

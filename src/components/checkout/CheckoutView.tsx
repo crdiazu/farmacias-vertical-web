@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardCopy,
   CreditCard,
+  Lock,
   MapPin,
   MessageCircle,
   Minus,
@@ -25,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { formatClp } from '@/lib/chile/format';
 import { CHILE_REGIONS, getRegionByCode } from '@/lib/chile/regions';
 import { formatRut, validateRut } from '@/lib/chile/rut';
+import type { PaymentGatewayEnv } from '@/lib/config/env';
 import {
   buildWhatsAppOrderMessage,
   buildWhatsAppQuickCartMessage,
@@ -54,9 +56,15 @@ interface StoredCustomerProfile {
 
 interface CheckoutViewProps {
   whatsappNumber: string;
+  paymentGatewayEnv?: PaymentGatewayEnv;
+  flowEnabled?: boolean;
 }
 
-export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
+export function CheckoutView({
+  whatsappNumber,
+  paymentGatewayEnv = 'integration',
+  flowEnabled = false,
+}: CheckoutViewProps) {
   const { items, subtotalClp, updateQuantity, removeItem, clearCart } = useCart();
 
   const [customerName, setCustomerName] = React.useState('');
@@ -64,23 +72,27 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
   const [customerPhone, setCustomerPhone] = React.useState('+56 9 ');
   const [customerEmail, setCustomerEmail] = React.useState('');
 
-  const [deliveryMethod, setDeliveryMethod] = React.useState<DeliveryMethodCode>('NATIONAL_COURIER');
+  const [deliveryMethod, setDeliveryMethod] =
+    React.useState<DeliveryMethodCode>('NATIONAL_COURIER');
   const [courierPartner, setCourierPartner] = React.useState<CourierPartnerCode>('STARKEN');
-  const [courierDestinationType, setCourierDestinationType] = React.useState<'DOMICILIO' | 'SUCURSAL'>('DOMICILIO');
+  const [courierDestinationType, setCourierDestinationType] = React.useState<
+    'DOMICILIO' | 'SUCURSAL'
+  >('DOMICILIO');
   const [regionCode, setRegionCode] = React.useState('RM');
   const [comunaName, setComunaName] = React.useState('');
   const [streetAddress, setStreetAddress] = React.useState('');
   const [addressNotes, setAddressNotes] = React.useState('');
 
-  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethodCode>('BANK_TRANSFER');
+  const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethodCode>('WEBPAY_PLUS');
   const [orderNotes, setOrderNotes] = React.useState('');
 
   const [submitting, setSubmitting] = React.useState(false);
+  const [redirectingGateway, setRedirectingGateway] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = React.useState<SavedOrderRecord | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [cardCopied, setCardCopied] = React.useState(false);
 
-  // Hidratar datos previos del cliente si ya compró antes
   React.useEffect(() => {
     try {
       const raw = window.localStorage.getItem(CUSTOMER_STORAGE_KEY);
@@ -95,14 +107,13 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
         if (saved.streetAddress) setStreetAddress(saved.streetAddress);
       }
     } catch {
-      // Ignorar errores de lectura de localStorage
+      // Ignore storage errors
     }
   }, []);
 
-  // Si cambia a despacho y tenía seleccionado "Pago en mesón", cambiar a Transferencia
   React.useEffect(() => {
     if (deliveryMethod !== 'STORE_PICKUP' && paymentMethod === 'PAY_AT_COUNTER') {
-      setPaymentMethod('BANK_TRANSFER');
+      setPaymentMethod('WEBPAY_PLUS');
     }
     if (deliveryMethod === 'LOCAL_DELIVERY') {
       setRegionCode('RM');
@@ -121,6 +132,16 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
     setCustomerRut(formatRut(value));
   };
 
+  const handleCopyTestCard = async () => {
+    try {
+      await navigator.clipboard.writeText('4051885600446623');
+      setCardCopied(true);
+      setTimeout(() => setCardCopied(false), 2000);
+    } catch {
+      // Ignore clipboard errors
+    }
+  };
+
   const quickWhatsAppCartHref =
     items.length > 0
       ? buildWhatsAppUrl(
@@ -136,6 +157,19 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
           ),
         )
       : '#';
+
+  const submitHiddenPostForm = (actionUrl: string, tokenWs: string) => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = actionUrl;
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'token_ws';
+    input.value = tokenWs;
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+  };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -198,15 +232,20 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
         return;
       }
 
-      const savedOrder = payload.order;
+      const savedOrder: SavedOrderRecord = {
+        ...payload.order,
+        paymentStatus: 'PENDING',
+      };
 
       try {
         const existingRaw = window.localStorage.getItem(ORDERS_STORAGE_KEY);
         const existingOrders = existingRaw ? (JSON.parse(existingRaw) as SavedOrderRecord[]) : [];
-        const updated = [savedOrder, ...(Array.isArray(existingOrders) ? existingOrders : [])].slice(
-          0,
-          25,
-        );
+        const updated = [
+          savedOrder,
+          ...(Array.isArray(existingOrders)
+            ? existingOrders.filter((o) => o.orderNumber !== savedOrder.orderNumber)
+            : []),
+        ].slice(0, 25);
         window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(updated));
 
         const profile: StoredCustomerProfile = {
@@ -220,20 +259,63 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
         };
         window.localStorage.setItem(CUSTOMER_STORAGE_KEY, JSON.stringify(profile));
       } catch {
-        // Ignorar si almacenamiento local está restringido
+        // Ignore storage errors
       }
 
+      // Si eligió Pasarela Online (Webpay Plus o Flow), iniciar transacción y redirigir al banco
+      if (paymentMethod === 'WEBPAY_PLUS' || paymentMethod === 'FLOW') {
+        setRedirectingGateway(true);
+        const payRes = await fetch('/api/payments/init', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: paymentMethod,
+            orderNumber: savedOrder.orderNumber,
+            amountClp: savedOrder.totalClp,
+            customerEmail: savedOrder.customerEmail,
+          }),
+        });
+
+        const payPayload = (await payRes.json()) as {
+          ok: boolean;
+          method?: 'POST' | 'GET';
+          redirectUrl?: string;
+          token?: string;
+          error?: string;
+        };
+
+        if (!payRes.ok || !payPayload.ok || !payPayload.redirectUrl) {
+          setRedirectingGateway(false);
+          setSubmitting(false);
+          setErrorMsg(
+            payPayload.error ??
+              'No fue posible conectar con la pasarela en este momento. Puedes elegir Transferencia o WhatsApp.',
+          );
+          return;
+        }
+
+        if (payPayload.method === 'POST' && payPayload.token) {
+          submitHiddenPostForm(payPayload.redirectUrl, payPayload.token);
+          return;
+        }
+
+        window.location.href = payPayload.redirectUrl;
+        return;
+      }
+
+      // Medios asistidos (Transferencia / Link WhatsApp / Pago en mesón)
       clearCart();
       setConfirmedOrder(savedOrder);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
+      setRedirectingGateway(false);
       setErrorMsg('Error de conexión al generar la orden. Puedes enviarla directo por WhatsApp.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  // Vista 1: Comprobante de Orden Confirmada
+  // Vista 1: Comprobante de Orden Confirmada (Transferencia / Pago en mesón)
   if (confirmedOrder) {
     const whatsappMessage = buildWhatsAppOrderMessage(confirmedOrder);
     const whatsappOrderHref = buildWhatsAppUrl(whatsappNumber, whatsappMessage);
@@ -276,7 +358,6 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             </div>
           </div>
 
-          {/* Botones principales de acción post-orden (ocultos al imprimir PDF) */}
           <div className="bg-primary/5 border-primary/25 mt-6 rounded-[var(--radius-card)] border p-5 print:hidden">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
@@ -303,7 +384,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
               </a>
             </div>
 
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-primary/15 pt-4">
+            <div className="border-primary/15 mt-4 flex flex-wrap gap-2 border-t pt-4">
               <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
                 <Printer className="h-3.5 w-3.5" />
                 Imprimir / Guardar PDF
@@ -312,16 +393,12 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
                 <ClipboardCopy className="h-3.5 w-3.5" />
                 {copied ? '¡Resumen copiado!' : 'Copiar texto del pedido'}
               </Button>
-              <Link
-                href="/cuenta"
-                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-              >
+              <Link href="/cuenta" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                 Ver mis pedidos guardados →
               </Link>
             </div>
           </div>
 
-          {/* Datos del cliente y entrega */}
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="border-border rounded-[var(--radius-control)] border p-4 text-xs">
               <h3 className="font-display text-ink text-sm font-bold">Datos del comprador</h3>
@@ -390,17 +467,16 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             </div>
           </div>
 
-          {/* Tabla de productos */}
           <div className="border-border mt-6 overflow-hidden rounded-[var(--radius-control)] border">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-surface-muted text-ink-muted border-b border-border text-xs">
+              <thead className="bg-surface-muted text-ink-muted border-border border-b text-xs">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Producto</th>
                   <th className="px-4 py-3 text-center font-semibold">Cant.</th>
                   <th className="px-4 py-3 text-right font-semibold">Subtotal</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-border divide-y">
                 {confirmedOrder.items.map((item) => (
                   <tr key={item.variantId}>
                     <td className="px-4 py-3">
@@ -414,7 +490,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-surface-muted/50 border-t border-border text-sm">
+              <tfoot className="bg-surface-muted/50 border-border border-t text-sm">
                 <tr>
                   <td colSpan={2} className="text-ink-muted px-4 py-2 text-right text-xs">
                     Subtotal productos
@@ -433,7 +509,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
                       : formatClp(confirmedOrder.shippingClp)}
                   </td>
                 </tr>
-                <tr className="border-t border-border">
+                <tr className="border-border border-t">
                   <td colSpan={2} className="text-ink px-4 py-3 text-right font-bold">
                     Total Pedido CLP
                   </td>
@@ -459,8 +535,8 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             Tu carro de compras está vacío
           </h1>
           <p className="text-ink-muted mt-2 text-sm">
-            Agrega dermocosmética, cuidado capilar, artículos de higiene o vitaminas para generar tu
-            pedido con retiro en mesón o envío Starken / Blue Express.
+            Agrega dermocosmética, cuidado capilar, artículos de higiene o vitaminas para pagar con
+            Webpay Plus o coordinar envío Starken / Blue Express.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/c/dermocosmetica" className={buttonVariants({ variant: 'primary' })}>
@@ -475,16 +551,18 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
     );
   }
 
-  // Vista 3: Formulario Completo de Checkout Fase 1
+  const isOnlineGateway = paymentMethod === 'WEBPAY_PLUS' || paymentMethod === 'FLOW';
+
+  // Vista 3: Formulario Completo de Checkout con Webpay Plus + Flow + WhatsApp
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-5 sm:flex-row sm:items-end">
         <div>
           <h1 className="font-display text-ink text-3xl font-extrabold tracking-tight">
-            Finalizar Compra
+            Finalizar Compra Segura
           </h1>
           <p className="text-ink-muted mt-1 text-sm">
-            Completa tus datos de entrega o solicita tu pedido asistido directamente por WhatsApp.
+            Paga en línea con Transbank Webpay Plus o coordina tu pedido asistido por WhatsApp.
           </p>
         </div>
         <a
@@ -499,7 +577,6 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-12">
-        {/* Columna izquierda: Datos del cliente, despacho y pago */}
         <div className="space-y-6 lg:col-span-7">
           {errorMsg ? (
             <div
@@ -510,7 +587,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             </div>
           ) : null}
 
-          {/* Paso 1: Datos de contacto y RUT */}
+          {/* Paso 1 */}
           <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink text-lg font-bold">
               1. Datos del comprador y boleta
@@ -584,7 +661,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             </div>
           </section>
 
-          {/* Paso 2: Modalidad de entrega */}
+          {/* Paso 2 */}
           <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink text-lg font-bold">
               2. Modalidad de retiro o despacho a todo Chile
@@ -785,32 +862,43 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             )}
           </section>
 
-          {/* Paso 3: Forma de pago */}
+          {/* Paso 3: Pasarela de Pago */}
           <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink flex items-center gap-2 text-lg font-bold">
               <CreditCard className="text-primary h-5 w-5" />
-              3. Medio de pago preferido
+              3. Pasarela de pago seguro
             </h2>
 
             <div className="mt-4 space-y-2.5">
               {(
                 [
                   {
-                    code: 'BANK_TRANSFER' as const,
-                    title: 'Transferencia bancaria electrónica',
-                    desc: 'Recibe los datos bancarios oficiales de Farmacias Vertical junto a tu folio de orden.',
+                    code: 'WEBPAY_PLUS' as const,
+                    title: 'Transbank Webpay Plus (Débito Redcompra, Crédito y Prepago)',
+                    desc: 'Redirección segura al portal bancario oficial de Transbank sin almacenar tarjetas.',
+                    badge:
+                      paymentGatewayEnv === 'integration' ? 'Sandbox Oficial Activo' : 'Pago Online',
                     enabled: true,
                   },
                   {
-                    code: 'PAYMENT_LINK' as const,
-                    title: 'Link de pago tarjetas (Débito / Crédito)',
-                    desc: 'Nuestro equipo te envía el enlace de pago electrónico verificado por WhatsApp.',
+                    code: 'FLOW' as const,
+                    title: 'Flow.cl (Webpay, Mach, Khipu y Servipag)',
+                    desc: 'Pasarela multipago instantánea en pesos chilenos.',
+                    badge: 'Multipago',
+                    enabled: flowEnabled,
+                  },
+                  {
+                    code: 'BANK_TRANSFER' as const,
+                    title: 'Transferencia bancaria electrónica',
+                    desc: 'Recibe los datos bancarios oficiales junto a tu folio y confirma por WhatsApp.',
+                    badge: '0% Comisión',
                     enabled: true,
                   },
                   {
                     code: 'PAY_AT_COUNTER' as const,
                     title: 'Pago presencial al retirar en mesón',
-                    desc: 'Disponible exclusivamente seleccionando Retiro en Mesón.',
+                    desc: 'Paga con tarjeta o efectivo directamente en la farmacia.',
+                    badge: 'Solo Retiro',
                     enabled: deliveryMethod === 'STORE_PICKUP',
                   },
                 ] as const
@@ -819,26 +907,67 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
                 .map((p) => (
                   <label
                     key={p.code}
-                    className={`flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-3.5 transition-colors ${
+                    className={`flex cursor-pointer items-start justify-between gap-3 rounded-[var(--radius-control)] border p-3.5 transition-colors ${
                       paymentMethod === p.code
-                        ? 'border-primary bg-primary/5'
+                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
                         : 'border-border hover:bg-surface-muted/40'
                     }`}
                   >
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      checked={paymentMethod === p.code}
-                      onChange={() => setPaymentMethod(p.code)}
-                      className="accent-primary mt-1"
-                    />
-                    <div>
-                      <span className="text-ink block text-xs font-bold">{p.title}</span>
-                      <span className="text-ink-muted mt-0.5 block text-xs">{p.desc}</span>
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        checked={paymentMethod === p.code}
+                        onChange={() => setPaymentMethod(p.code)}
+                        className="accent-primary mt-1"
+                      />
+                      <div>
+                        <span className="text-ink block text-xs font-bold">{p.title}</span>
+                        <span className="text-ink-muted mt-0.5 block text-xs">{p.desc}</span>
+                      </div>
                     </div>
+                    <span className="bg-surface-muted text-ink shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold">
+                      {p.badge}
+                    </span>
                   </label>
                 ))}
             </div>
+
+            {/* Panel de ayuda con tarjetas oficiales de prueba Transbank cuando está en modo integración */}
+            {paymentMethod === 'WEBPAY_PLUS' && paymentGatewayEnv === 'integration' ? (
+              <div className="border-border bg-surface-muted/60 mt-4 rounded-[var(--radius-control)] border p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-ink flex items-center gap-1.5 font-bold">
+                    <Lock className="text-primary h-3.5 w-3.5" />
+                    Credenciales de prueba Transbank Developers (Simulación real)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyTestCard}
+                    className="text-primary hover:text-primary-hover inline-flex items-center gap-1 font-mono text-[11px] font-bold underline-offset-2 hover:underline"
+                  >
+                    <ClipboardCopy className="h-3 w-3" />
+                    {cardCopied ? '¡Tarjeta copiada!' : 'Copiar N° tarjeta'}
+                  </button>
+                </div>
+                <div className="text-ink-muted mt-2 grid gap-1.5 sm:grid-cols-2">
+                  <p>
+                    Tarjeta Visa Aprobada:{' '}
+                    <strong className="text-ink font-mono">4051 8856 0044 6623</strong>
+                  </p>
+                  <p>
+                    CVV: <strong className="text-ink font-mono">123</strong> · Venc.:{' '}
+                    <strong className="text-ink font-mono">12/28</strong>
+                  </p>
+                  <p>
+                    RUT Banco Simulado: <strong className="text-ink font-mono">11.111.111-1</strong>
+                  </p>
+                  <p>
+                    Clave Banco Simulado: <strong className="text-ink font-mono">123</strong>
+                  </p>
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-4">
               <label htmlFor="orderNotes" className="text-ink mb-1.5 block text-xs font-bold">
@@ -854,7 +983,7 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
           </section>
         </div>
 
-        {/* Columna derecha: Resumen del Carro y Confirmación */}
+        {/* Columna derecha: Resumen */}
         <aside className="lg:col-span-5">
           <div className="border-border bg-surface sticky top-24 rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink text-lg font-bold">Resumen de tu pedido</h2>
@@ -944,8 +1073,21 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             </dl>
 
             <div className="mt-5 grid gap-2.5">
-              <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-                {submitting ? 'Generando orden...' : 'Confirmar pedido y generar orden'}
+              <Button
+                type="submit"
+                size="lg"
+                className="w-full"
+                disabled={submitting || redirectingGateway}
+              >
+                {redirectingGateway
+                  ? 'Conectando con pasarela segura...'
+                  : submitting
+                    ? 'Registrando pedido...'
+                    : isOnlineGateway
+                      ? `Ir a pagar ${formatClp(totalClp)} con ${
+                          paymentMethod === 'WEBPAY_PLUS' ? 'Webpay Plus' : 'Flow.cl'
+                        }`
+                      : 'Confirmar pedido y generar orden'}
               </Button>
               <a
                 href={quickWhatsAppCartHref}
@@ -965,8 +1107,8 @@ export function CheckoutView({ whatsappNumber }: CheckoutViewProps) {
             <div className="text-ink-muted mt-4 flex items-start gap-2 text-[11px] leading-relaxed">
               <ShieldCheck className="text-primary mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                Productos originales respaldados por Dirección Técnica Químico Farmacéutica y
-                boleta electrónica SII en Chile.
+                Transacción protegida bajo estándar TLS / PCI-DSS con redirección directa a
+                Transbank y respaldo farmacéutico.
               </span>
             </div>
           </div>

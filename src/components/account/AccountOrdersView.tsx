@@ -171,6 +171,11 @@ export function AccountOrdersView({ whatsappNumber }: AccountOrdersViewProps) {
                         <span className="bg-primary/10 text-primary rounded-full px-2.5 py-0.5 text-[11px] font-bold">
                           {DELIVERY_METHOD_LABELS[order.deliveryMethod]}
                         </span>
+                        {order.paymentStatus === 'AUTHORIZED' ? (
+                          <span className="bg-emerald-600/10 text-emerald-700 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold">
+                            PAGADO · AUT {order.authorizationCode ?? 'OK'}
+                          </span>
+                        ) : null}
                       </div>
                       <p className="text-ink-muted mt-1 text-xs">
                         {new Date(order.createdAt).toLocaleString('es-CL')} ·{' '}

@@ -48,7 +48,13 @@ const createOrderSchema = z
     comunaName: z.string().trim().optional(),
     streetAddress: z.string().trim().optional(),
     addressNotes: z.string().trim().max(240).optional(),
-    paymentMethod: z.enum(['BANK_TRANSFER', 'PAYMENT_LINK', 'PAY_AT_COUNTER']),
+    paymentMethod: z.enum([
+      'WEBPAY_PLUS',
+      'FLOW',
+      'BANK_TRANSFER',
+      'PAYMENT_LINK',
+      'PAY_AT_COUNTER',
+    ]),
     orderNotes: z.string().trim().max(400).optional(),
     items: z.array(orderItemSchema).min(1, 'Tu carro de compras está vacío.'),
   })
