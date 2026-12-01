@@ -2,7 +2,15 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { PhoneCall, ExternalLink, ShieldAlert, MailCheck } from 'lucide-react';
+import {
+  Clock,
+  ExternalLink,
+  Instagram,
+  MailCheck,
+  MapPin,
+  PhoneCall,
+  ShieldAlert,
+} from 'lucide-react';
 import { BrandLogo } from '@/components/layout/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,19 +43,57 @@ export function Footer() {
   };
 
   return (
-    <footer className="border-border bg-ink mt-16 border-t text-slate-200">
+    <footer id="atencion-meson" className="border-border bg-ink mt-16 border-t text-slate-200">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-4">
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <BrandLogo variant="dark" />
             <p className="text-sm leading-relaxed text-slate-300">
-              <strong>Precios que alivian.</strong> Farmacia comunitaria enfocada en dermocosmética,
-              bienestar y atención farmacéutica cercana en mesón y canales digitales.
+              <strong>Precios que alivian.</strong> Farmacia establecida en Peñalolén con
+              dermocosmética original, bienestar, despacho a todo Chile y orientación farmacéutica.
             </p>
-            <div className="rounded-lg border border-slate-700 bg-slate-900/60 p-3 text-xs text-slate-300">
-              <p className="font-semibold text-white">Sucursal Física (Placeholder)</p>
-              <p>Dirección por confirmar con cliente · Chile</p>
-              <p>Horario mesón: Lun–Vie 09:00–20:00 · Sáb 10:00–14:00</p>
+            <div className="space-y-2 rounded-lg border border-slate-700 bg-slate-900/60 p-3.5 text-xs text-slate-300">
+              <p className="flex items-start gap-1.5 font-semibold text-white">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span>Río Claro 1450 (Local 5), Peñalolén</span>
+              </p>
+              <p className="flex items-start gap-1.5">
+                <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span>
+                  Lun–Sáb 09:00 a 21:30 hrs
+                  <br />
+                  Domingo 11:00 a 18:00 hrs
+                </span>
+              </p>
+              <p className="flex items-center gap-1.5">
+                <PhoneCall className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <a href="tel:+56228458189" className="font-mono font-semibold text-white hover:underline">
+                  +56 2 2845 8189
+                </a>
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Estacionamiento gratuito · Acceso universal accesible · Pago tarjetas y NFC
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=R%C3%ADo+Claro+1450+Local+5+Pe%C3%B1alol%C3%A9n"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
+                >
+                  Cómo llegar
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+                <a
+                  href="https://www.instagram.com/farmaciasvertical/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
+                >
+                  <Instagram className="h-3.5 w-3.5" />
+                  @farmaciasvertical
+                </a>
+              </div>
             </div>
           </div>
 
@@ -58,7 +104,12 @@ export function Footer() {
             <ul className="space-y-2 text-sm text-slate-300">
               <li>
                 <Link href="/c/dermocosmetica" className="hover:text-white">
-                  Dermocosmética
+                  Dermocosmética Clínica
+                </Link>
+              </li>
+              <li>
+                <Link href="/c/dermocosmetica/rostro/antiedad" className="hover:text-white">
+                  Antiedad y Firmeza Facial
                 </Link>
               </li>
               <li>
@@ -77,13 +128,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/programas" className="hover:text-white">
-                  Programas y Convenios
-                </Link>
-              </li>
-              <li>
                 <Link href="/club" className="hover:text-white">
-                  Club Vertical (RUT)
+                  Club Bienestar Vertical (RUT)
                 </Link>
               </li>
             </ul>
@@ -101,12 +147,12 @@ export function Footer() {
               </li>
               <li>
                 <Link href="/legal/privacidad" className="hover:text-white">
-                  Política de Privacidad y Retención de Datos
+                  Política de Privacidad y Datos
                 </Link>
               </li>
               <li>
                 <Link href="/legal/terminos" className="hover:text-white">
-                  Términos y Condiciones (Borrador)
+                  Términos, Cambios y Devoluciones
                 </Link>
               </li>
               <li>
@@ -154,11 +200,10 @@ export function Footer() {
 
           <div className="space-y-3">
             <h4 className="font-display text-sm font-bold tracking-wider text-white uppercase">
-              Newsletter (Doble Opt-In)
+              Novedades y Beneficios
             </h4>
             <p className="text-xs text-slate-300">
-              Recibe novedades de dermocuidado y convenios. Confirmación por correo electrónico
-              antes de activar el envío.
+              Recibe promociones de dermocuidado, vitaminas y reposición familiar en tu correo.
             </p>
             <form onSubmit={handleNewsletterSubmit} className="space-y-2">
               <Input
@@ -181,12 +226,12 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col gap-3 border-t border-slate-800 pt-6 text-xs text-slate-400 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-2">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
             <p>
-              <strong>Aviso de Fase 1 (Placeholder):</strong> Catálogo demostrativo y textos
-              legales/regulatorios referenciales. Sujetos a revisión y aprobación formal del
-              Director Técnico Químico Farmacéutico y Asesor Legal antes de operar venta de
-              medicamentos online.
+              <strong>Transparencia Regulatoria ISP:</strong> Venta online habilitada para
+              dermocosmética, higiene y bienestar. La dispensación de medicamentos se realiza
+              exclusivamente en nuestro mesón presencial de Río Claro 1450 (Local 5), Peñalolén,
+              conforme al Decreto Supremo N° 466.
             </p>
           </div>
           <p className="shrink-0">© {new Date().getFullYear()} Farmacias Vertical · Chile</p>

@@ -36,6 +36,8 @@ export interface CreateOrderInput {
   deliveryMethod: DeliveryMethodCode;
   courierPartner?: CourierPartnerCode;
   courierDestinationType?: 'DOMICILIO' | 'SUCURSAL';
+  shippingServiceLabel?: string;
+  quotedShippingClp?: number;
   regionCode?: string;
   comunaName?: string;
   streetAddress?: string;
@@ -60,9 +62,9 @@ export interface SavedOrderRecord extends CreateOrderInput {
 }
 
 export const DELIVERY_METHOD_LABELS: Record<DeliveryMethodCode, string> = {
-  STORE_PICKUP: 'Retiro gratis en Mesón Farmacias Vertical',
-  LOCAL_DELIVERY: 'Despacho Domicilio Región Metropolitana',
-  NATIONAL_COURIER: 'Envío Última Milla Regiones (Starken / Blue Express)',
+  STORE_PICKUP: 'Retiro gratis en Mesón (Río Claro 1450 Local 5, Peñalolén)',
+  LOCAL_DELIVERY: 'Despacho Región Metropolitana',
+  NATIONAL_COURIER: 'Envío Última Milla (Starken / Blue Express)',
 };
 
 export const COURIER_LABELS: Record<CourierPartnerCode, string> = {
@@ -141,7 +143,7 @@ export function buildWhatsAppOrderMessage(order: SavedOrderRecord): string {
     `- Email: ${order.customerEmail}`,
     '',
     `*Entrega / Despacho*`,
-    `- Modalidad: ${DELIVERY_METHOD_LABELS[order.deliveryMethod]}`,
+    `- Modalidad: ${order.shippingServiceLabel || DELIVERY_METHOD_LABELS[order.deliveryMethod]}`,
   ];
 
   if (order.deliveryMethod === 'NATIONAL_COURIER' && order.courierPartner) {

@@ -7,10 +7,12 @@ import {
   CheckCircle2,
   ClipboardCopy,
   CreditCard,
+  Loader2,
   Lock,
   MapPin,
   MessageCircle,
   Minus,
+  Navigation,
   PackageCheck,
   Plus,
   Printer,
@@ -32,7 +34,6 @@ import {
   buildWhatsAppQuickCartMessage,
   buildWhatsAppUrl,
   calculateShippingClp,
-  COURIER_LABELS,
   DELIVERY_METHOD_LABELS,
   PAYMENT_METHOD_LABELS,
   type CourierPartnerCode,
@@ -40,6 +41,7 @@ import {
   type PaymentMethodCode,
   type SavedOrderRecord,
 } from '@/lib/orders/whatsapp-order';
+import type { ShippingQuoteOption } from '@/lib/shipping/quote-engine';
 
 export const ORDERS_STORAGE_KEY = 'fv_orders_v1';
 export const CUSTOMER_STORAGE_KEY = 'fv_customer_v1';
@@ -65,23 +67,27 @@ export function CheckoutView({
   paymentGatewayEnv = 'integration',
   flowEnabled = false,
 }: CheckoutViewProps) {
-  const { items, subtotalClp, updateQuantity, removeItem, clearCart } = useCart();
+  const { items, totalItems, subtotalClp, updateQuantity, removeItem, clearCart } = useCart();
 
   const [customerName, setCustomerName] = React.useState('');
   const [customerRut, setCustomerRut] = React.useState('');
   const [customerPhone, setCustomerPhone] = React.useState('+56 9 ');
   const [customerEmail, setCustomerEmail] = React.useState('');
 
-  const [deliveryMethod, setDeliveryMethod] =
-    React.useState<DeliveryMethodCode>('NATIONAL_COURIER');
-  const [courierPartner, setCourierPartner] = React.useState<CourierPartnerCode>('STARKEN');
-  const [courierDestinationType, setCourierDestinationType] = React.useState<
-    'DOMICILIO' | 'SUCURSAL'
-  >('DOMICILIO');
+  const [fulfillmentMode, setFulfillmentMode] = React.useState<'SHIPPING' | 'STORE_PICKUP'>(
+    'SHIPPING',
+  );
   const [regionCode, setRegionCode] = React.useState('RM');
-  const [comunaName, setComunaName] = React.useState('');
+  const [comunaName, setComunaName] = React.useState('Peñalolén');
   const [streetAddress, setStreetAddress] = React.useState('');
   const [addressNotes, setAddressNotes] = React.useState('');
+
+  // Estado del cotizador dinámico por dirección / comuna
+  const [quotes, setQuotes] = React.useState<ShippingQuoteOption[]>([]);
+  const [selectedQuoteId, setSelectedQuoteId] = React.useState<string>('');
+  const [quoteLoading, setQuoteLoading] = React.useState(false);
+  const [distanceKm, setDistanceKm] = React.useState<number | null>(null);
+  const [weightKg, setWeightKg] = React.useState<number>(0.5);
 
   const [paymentMethod, setPaymentMethod] = React.useState<PaymentMethodCode>('WEBPAY_PLUS');
   const [orderNotes, setOrderNotes] = React.useState('');
@@ -112,17 +118,74 @@ export function CheckoutView({
   }, []);
 
   React.useEffect(() => {
-    if (deliveryMethod !== 'STORE_PICKUP' && paymentMethod === 'PAY_AT_COUNTER') {
+    if (fulfillmentMode !== 'STORE_PICKUP' && paymentMethod === 'PAY_AT_COUNTER') {
       setPaymentMethod('WEBPAY_PLUS');
     }
-    if (deliveryMethod === 'LOCAL_DELIVERY') {
-      setRegionCode('RM');
-    }
-  }, [deliveryMethod, paymentMethod]);
+  }, [fulfillmentMode, paymentMethod]);
 
-  const effectiveRegionCode = deliveryMethod === 'LOCAL_DELIVERY' ? 'RM' : regionCode;
-  const selectedRegion = getRegionByCode(effectiveRegionCode);
-  const shippingClp = calculateShippingClp(deliveryMethod, subtotalClp, effectiveRegionCode);
+  // Cotización automática en vivo al ingresar/cambiar Región, Comuna, Calle o Subtotal
+  React.useEffect(() => {
+    if (fulfillmentMode === 'STORE_PICKUP' || items.length === 0) {
+      return;
+    }
+    if (!regionCode || comunaName.trim().length < 2) {
+      setQuotes([]);
+      setDistanceKm(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setQuoteLoading(true);
+      try {
+        const res = await fetch('/api/shipping/quote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            regionCode,
+            comunaName: comunaName.trim(),
+            streetAddress: streetAddress.trim() || undefined,
+            subtotalClp,
+            totalUnits: Math.max(1, totalItems),
+          }),
+        });
+        const data = (await res.json()) as {
+          ok: boolean;
+          weightKg?: number;
+          distanceKm?: number | null;
+          quotes?: ShippingQuoteOption[];
+        };
+        if (res.ok && data.ok && Array.isArray(data.quotes)) {
+          setQuotes(data.quotes);
+          setDistanceKm(data.distanceKm ?? null);
+          if (typeof data.weightKg === 'number') setWeightKg(data.weightKg);
+          setSelectedQuoteId((prev) =>
+            data.quotes!.some((q) => q.id === prev) ? prev : (data.quotes![0]?.id ?? ''),
+          );
+        }
+      } catch {
+        // Fallback silencioso a cálculo local si hay corte momentáneo de red
+      } finally {
+        setQuoteLoading(false);
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [comunaName, fulfillmentMode, items.length, regionCode, streetAddress, subtotalClp, totalItems]);
+
+  const selectedRegion = getRegionByCode(regionCode);
+  const activeQuote = quotes.find((q) => q.id === selectedQuoteId) ?? quotes[0];
+
+  const shippingClp =
+    fulfillmentMode === 'STORE_PICKUP'
+      ? 0
+      : activeQuote
+        ? activeQuote.priceClp
+        : calculateShippingClp(
+            regionCode === 'RM' ? 'LOCAL_DELIVERY' : 'NATIONAL_COURIER',
+            subtotalClp,
+            regionCode,
+          );
+
   const totalClp = subtotalClp + shippingClp;
 
   const rutCleanLength = customerRut.replace(/[^0-9kK]/g, '').length;
@@ -185,6 +248,15 @@ export function CheckoutView({
       return;
     }
 
+    const resolvedDeliveryMethod: DeliveryMethodCode =
+      fulfillmentMode === 'STORE_PICKUP'
+        ? 'STORE_PICKUP'
+        : (activeQuote?.deliveryMethod ??
+          (regionCode === 'RM' ? 'LOCAL_DELIVERY' : 'NATIONAL_COURIER'));
+
+    const resolvedCourier: CourierPartnerCode | undefined =
+      fulfillmentMode === 'STORE_PICKUP' ? undefined : activeQuote?.courierPartner;
+
     setSubmitting(true);
     try {
       const response = await fetch('/api/orders', {
@@ -195,13 +267,18 @@ export function CheckoutView({
           customerRut,
           customerPhone,
           customerEmail,
-          deliveryMethod,
-          courierPartner: deliveryMethod === 'NATIONAL_COURIER' ? courierPartner : undefined,
+          deliveryMethod: resolvedDeliveryMethod,
+          shippingQuoteId: fulfillmentMode === 'SHIPPING' ? activeQuote?.id : undefined,
+          shippingServiceLabel:
+            fulfillmentMode === 'SHIPPING' && activeQuote
+              ? `${activeQuote.serviceTitle} (${activeQuote.etaLabel})`
+              : undefined,
+          courierPartner: resolvedCourier,
           courierDestinationType:
-            deliveryMethod === 'NATIONAL_COURIER' ? courierDestinationType : undefined,
-          regionCode: deliveryMethod !== 'STORE_PICKUP' ? effectiveRegionCode : undefined,
-          comunaName: deliveryMethod !== 'STORE_PICKUP' ? comunaName : undefined,
-          streetAddress: deliveryMethod !== 'STORE_PICKUP' ? streetAddress : undefined,
+            fulfillmentMode === 'SHIPPING' ? (activeQuote?.destinationType ?? 'DOMICILIO') : undefined,
+          regionCode: fulfillmentMode === 'SHIPPING' ? regionCode : undefined,
+          comunaName: fulfillmentMode === 'SHIPPING' ? comunaName : undefined,
+          streetAddress: fulfillmentMode === 'SHIPPING' ? streetAddress : undefined,
           addressNotes: addressNotes || undefined,
           paymentMethod,
           orderNotes: orderNotes || undefined,
@@ -253,7 +330,7 @@ export function CheckoutView({
           customerRut: savedOrder.customerRut,
           customerPhone,
           customerEmail,
-          regionCode: effectiveRegionCode,
+          regionCode,
           comunaName,
           streetAddress,
         };
@@ -262,7 +339,6 @@ export function CheckoutView({
         // Ignore storage errors
       }
 
-      // Si eligió Pasarela Online (Webpay Plus o Flow), iniciar transacción y redirigir al banco
       if (paymentMethod === 'WEBPAY_PLUS' || paymentMethod === 'FLOW') {
         setRedirectingGateway(true);
         const payRes = await fetch('/api/payments/init', {
@@ -303,7 +379,6 @@ export function CheckoutView({
         return;
       }
 
-      // Medios asistidos (Transferencia / Link WhatsApp / Pago en mesón)
       clearCart();
       setConfirmedOrder(savedOrder);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -365,8 +440,8 @@ export function CheckoutView({
                   Paso final: despacha tu orden a nuestro WhatsApp de atención
                 </h2>
                 <p className="text-ink-muted mt-1 text-xs leading-relaxed">
-                  Se abrirá WhatsApp con tu folio, RUT, dirección/agencia Starken o Blue Express y
-                  el detalle exacto de tus productos listo para enviar en un clic.
+                  Se abrirá WhatsApp con tu folio, RUT, dirección/courier y el detalle exacto de tus
+                  productos listo para enviar en un clic.
                 </p>
               </div>
               <a
@@ -426,23 +501,12 @@ export function CheckoutView({
               <h3 className="font-display text-ink text-sm font-bold">Despacho y medio de pago</h3>
               <dl className="mt-2.5 space-y-1.5">
                 <div className="flex justify-between gap-2">
-                  <dt className="text-ink-muted">Entrega:</dt>
+                  <dt className="text-ink-muted">Servicio:</dt>
                   <dd className="text-ink text-right font-semibold">
-                    {DELIVERY_METHOD_LABELS[confirmedOrder.deliveryMethod]}
+                    {confirmedOrder.shippingServiceLabel ||
+                      DELIVERY_METHOD_LABELS[confirmedOrder.deliveryMethod]}
                   </dd>
                 </div>
-                {confirmedOrder.courierPartner ? (
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-ink-muted">Operador:</dt>
-                    <dd className="text-ink font-semibold">
-                      {COURIER_LABELS[confirmedOrder.courierPartner]} (
-                      {confirmedOrder.courierDestinationType === 'SUCURSAL'
-                        ? 'Agencia'
-                        : 'Domicilio'}
-                      )
-                    </dd>
-                  </div>
-                ) : null}
                 {confirmedOrder.deliveryMethod !== 'STORE_PICKUP' ? (
                   <div className="flex justify-between gap-2">
                     <dt className="text-ink-muted">Destino:</dt>
@@ -535,8 +599,8 @@ export function CheckoutView({
             Tu carro de compras está vacío
           </h1>
           <p className="text-ink-muted mt-2 text-sm">
-            Agrega dermocosmética, cuidado capilar, artículos de higiene o vitaminas para pagar con
-            Webpay Plus o coordinar envío Starken / Blue Express.
+            Agrega dermocosmética, cuidado capilar, artículos de higiene o vitaminas para cotizar tu
+            despacho en vivo o retirar gratis en nuestro local de Peñalolén.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Link href="/c/dermocosmetica" className={buttonVariants({ variant: 'primary' })}>
@@ -553,7 +617,7 @@ export function CheckoutView({
 
   const isOnlineGateway = paymentMethod === 'WEBPAY_PLUS' || paymentMethod === 'FLOW';
 
-  // Vista 3: Formulario Completo de Checkout con Webpay Plus + Flow + WhatsApp
+  // Vista 3: Checkout con Cotizador de Última Milla por Dirección Exacta + Webpay Plus
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       <div className="border-border mb-6 flex flex-col justify-between gap-3 border-b pb-5 sm:flex-row sm:items-end">
@@ -562,7 +626,8 @@ export function CheckoutView({
             Finalizar Compra Segura
           </h1>
           <p className="text-ink-muted mt-1 text-sm">
-            Paga en línea con Transbank Webpay Plus o coordina tu pedido asistido por WhatsApp.
+            Ingresa tu dirección para calcular el envío exacto desde nuestro local en Peñalolén o
+            retira gratis en mesón.
           </p>
         </div>
         <a
@@ -587,7 +652,7 @@ export function CheckoutView({
             </div>
           ) : null}
 
-          {/* Paso 1 */}
+          {/* Paso 1: Datos del comprador */}
           <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink text-lg font-bold">
               1. Datos del comprador y boleta
@@ -661,203 +726,238 @@ export function CheckoutView({
             </div>
           </section>
 
-          {/* Paso 2 */}
+          {/* Paso 2: Cotizador de Última Milla por Dirección Exacta vs Retiro en Peñalolén */}
           <section className="border-border bg-surface rounded-[var(--radius-card)] border p-6 shadow-[var(--shadow-card)]">
             <h2 className="font-display text-ink text-lg font-bold">
-              2. Modalidad de retiro o despacho a todo Chile
+              2. Entrega y cálculo automático de última milla
             </h2>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {[
-                {
-                  id: 'STORE_PICKUP' as const,
-                  title: 'Retiro en Mesón',
-                  subtitle: 'Sin costo en farmacia',
-                  feeLabel: 'GRATIS',
-                  icon: Store,
-                },
-                {
-                  id: 'LOCAL_DELIVERY' as const,
-                  title: 'Despacho RM',
-                  subtitle: 'Gratis sobre $30.000',
-                  feeLabel: subtotalClp >= 30000 ? 'GRATIS' : '$3.490',
-                  icon: MapPin,
-                },
-                {
-                  id: 'NATIONAL_COURIER' as const,
-                  title: 'Regiones y Rural',
-                  subtitle: 'Starken / Blue Express',
-                  feeLabel: '16 Regiones',
-                  icon: Truck,
-                },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const selected = deliveryMethod === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDeliveryMethod(opt.id)}
-                    className={`flex flex-col items-start rounded-[var(--radius-control)] border p-3.5 text-left transition-colors ${
-                      selected
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : 'border-border bg-surface hover:bg-surface-muted/50'
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between">
-                      <Icon className={`h-4 w-4 ${selected ? 'text-primary' : 'text-ink-muted'}`} />
-                      <span className="text-primary font-mono text-[11px] font-bold">
-                        {opt.feeLabel}
-                      </span>
-                    </div>
-                    <span className="text-ink mt-2 text-xs font-bold">{opt.title}</span>
-                    <span className="text-ink-muted mt-0.5 text-[11px]">{opt.subtitle}</span>
-                  </button>
-                );
-              })}
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setFulfillmentMode('SHIPPING')}
+                className={`flex items-start gap-3 rounded-[var(--radius-control)] border p-4 text-left transition-colors ${
+                  fulfillmentMode === 'SHIPPING'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                    : 'border-border bg-surface hover:bg-surface-muted/50'
+                }`}
+              >
+                <Truck
+                  className={`mt-0.5 h-5 w-5 shrink-0 ${
+                    fulfillmentMode === 'SHIPPING' ? 'text-primary' : 'text-ink-muted'
+                  }`}
+                />
+                <div>
+                  <span className="text-ink block text-xs font-bold">
+                    Despacho a Domicilio o Agencia (Todo Chile)
+                  </span>
+                  <span className="text-ink-muted mt-0.5 block text-[11px]">
+                    Cotiza por tu dirección exacta (Express Hoy, Blue Express o Starken)
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFulfillmentMode('STORE_PICKUP')}
+                className={`flex items-start gap-3 rounded-[var(--radius-control)] border p-4 text-left transition-colors ${
+                  fulfillmentMode === 'STORE_PICKUP'
+                    ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                    : 'border-border bg-surface hover:bg-surface-muted/50'
+                }`}
+              >
+                <Store
+                  className={`mt-0.5 h-5 w-5 shrink-0 ${
+                    fulfillmentMode === 'STORE_PICKUP' ? 'text-primary' : 'text-ink-muted'
+                  }`}
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-ink text-xs font-bold">Retiro en Mesón Peñalolén</span>
+                    <span className="text-primary font-mono text-[11px] font-extrabold">GRATIS</span>
+                  </div>
+                  <span className="text-ink-muted mt-0.5 block text-[11px]">
+                    Río Claro 1450 (Local 5) · Estacionamiento gratuito
+                  </span>
+                </div>
+              </button>
             </div>
 
-            {deliveryMethod === 'NATIONAL_COURIER' ? (
-              <div className="border-border bg-surface-muted/40 mt-5 space-y-4 rounded-[var(--radius-control)] border p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <span className="text-ink mb-1.5 block text-xs font-bold">
-                      Operador logístico última milla *
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(['STARKEN', 'BLUE_EXPRESS'] as const).map((partner) => (
-                        <button
-                          key={partner}
-                          type="button"
-                          onClick={() => setCourierPartner(partner)}
-                          className={`rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold transition-colors ${
-                            courierPartner === partner
-                              ? 'border-secondary bg-secondary text-white'
-                              : 'border-border bg-surface text-ink hover:bg-surface-muted'
-                          }`}
-                        >
-                          {COURIER_LABELS[partner]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="text-ink mb-1.5 block text-xs font-bold">
-                      Lugar de recepción *
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      {(
-                        [
-                          ['DOMICILIO', 'Domicilio'],
-                          ['SUCURSAL', 'Agencia / Sucursal'],
-                        ] as const
-                      ).map(([typeKey, label]) => (
-                        <button
-                          key={typeKey}
-                          type="button"
-                          onClick={() => setCourierDestinationType(typeKey)}
-                          className={`rounded-[var(--radius-control)] border px-3 py-2 text-xs font-bold transition-colors ${
-                            courierDestinationType === typeKey
-                              ? 'border-primary bg-primary text-white'
-                              : 'border-border bg-surface text-ink hover:bg-surface-muted'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <p className="text-ink-muted text-xs">
-                  Ideal para comunas de regiones y localidades sin farmacias cercanas: despachamos
-                  en embalaje sellado con número de seguimiento {COURIER_LABELS[courierPartner]}.
+            {fulfillmentMode === 'STORE_PICKUP' ? (
+              <div className="border-border bg-surface-muted/50 mt-4 space-y-1.5 rounded-[var(--radius-control)] border p-4 text-xs">
+                <p className="text-ink flex items-center gap-1.5 font-bold">
+                  <MapPin className="text-primary h-4 w-4 shrink-0" />
+                  Sucursal Farmacias Vertical: Río Claro 1450 (Local 5), Peñalolén
+                </p>
+                <p className="text-ink-muted">
+                  <strong>Horario continuado:</strong> Lunes a sábado de 09:00 a 21:30 hrs · Domingo
+                  de 11:00 a 18:00 hrs · Teléfono{' '}
+                  <span className="text-ink font-mono font-semibold">+56 2 2845 8189</span>.
+                </p>
+                <p className="text-ink-muted">
+                  Contamos con <strong>estacionamiento gratuito</strong>, acceso universal accesible
+                  y pago presencial con tarjetas o NFC.
                 </p>
               </div>
-            ) : null}
-
-            {deliveryMethod !== 'STORE_PICKUP' ? (
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="regionCode" className="text-ink mb-1.5 block text-xs font-bold">
-                    Región *
-                  </label>
-                  <select
-                    id="regionCode"
-                    disabled={deliveryMethod === 'LOCAL_DELIVERY'}
-                    value={effectiveRegionCode}
-                    onChange={(e) => {
-                      setRegionCode(e.target.value);
-                      setComunaName('');
-                    }}
-                    className="border-border bg-surface text-ink focus-visible:ring-primary flex h-10 w-full rounded-[var(--radius-control)] border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:opacity-70"
-                  >
-                    {CHILE_REGIONS.map((reg) => (
-                      <option key={reg.code} value={reg.code}>
-                        {reg.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="comunaName" className="text-ink mb-1.5 block text-xs font-bold">
-                    Comuna o localidad *
-                  </label>
-                  <Input
-                    id="comunaName"
-                    list="chile-comunas-list"
-                    required
-                    placeholder="Escribe o elige tu comuna..."
-                    value={comunaName}
-                    onChange={(e) => setComunaName(e.target.value)}
-                  />
-                  <datalist id="chile-comunas-list">
-                    {(selectedRegion?.sampleComunas ?? []).map((comuna) => (
-                      <option key={comuna} value={comuna} />
-                    ))}
-                  </datalist>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="streetAddress"
-                    className="text-ink mb-1.5 block text-xs font-bold"
-                  >
-                    {deliveryMethod === 'NATIONAL_COURIER' && courierDestinationType === 'SUCURSAL'
-                      ? 'Nombre o dirección de Agencia Starken / Punto Blue Express *'
-                      : 'Calle, número y depto / casa *'}
-                  </label>
-                  <Input
-                    id="streetAddress"
-                    required
-                    placeholder={
-                      deliveryMethod === 'NATIONAL_COURIER' && courierDestinationType === 'SUCURSAL'
-                        ? 'Ej. Agencia Starken Centro Ovalle'
-                        : 'Ej. Av. Providencia 1234, Depto 502'
-                    }
-                    value={streetAddress}
-                    onChange={(e) => setStreetAddress(e.target.value)}
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label htmlFor="addressNotes" className="text-ink mb-1.5 block text-xs font-bold">
-                    Referencia de entrega (opcional)
-                  </label>
-                  <Input
-                    id="addressNotes"
-                    placeholder="Ej. Conserjería 24 hrs, portón gris, parcela 4..."
-                    value={addressNotes}
-                    onChange={(e) => setAddressNotes(e.target.value)}
-                  />
-                </div>
-              </div>
             ) : (
-              <div className="border-border bg-surface-muted/40 text-ink-muted mt-4 rounded-[var(--radius-control)] border p-4 text-xs leading-relaxed">
-                Tu pedido quedará reservado sin costo de envío en nuestro mesón presencial de{' '}
-                <strong className="text-ink">Farmacias Vertical</strong>. Te confirmaremos por
-                WhatsApp apenas esté listo para retirar con tu RUT.
+              <div className="mt-5 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="regionCode" className="text-ink mb-1.5 block text-xs font-bold">
+                      Región *
+                    </label>
+                    <select
+                      id="regionCode"
+                      value={regionCode}
+                      onChange={(e) => {
+                        const nextReg = e.target.value;
+                        setRegionCode(nextReg);
+                        const regObj = getRegionByCode(nextReg);
+                        setComunaName(regObj?.sampleComunas[0] ?? '');
+                      }}
+                      className="border-border bg-surface text-ink focus-visible:ring-primary flex h-10 w-full rounded-[var(--radius-control)] border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      {CHILE_REGIONS.map((reg) => (
+                        <option key={reg.code} value={reg.code}>
+                          {reg.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="comunaName" className="text-ink mb-1.5 block text-xs font-bold">
+                      Comuna o localidad *
+                    </label>
+                    <Input
+                      id="comunaName"
+                      list="chile-comunas-list"
+                      required
+                      placeholder="Escribe o elige tu comuna..."
+                      value={comunaName}
+                      onChange={(e) => setComunaName(e.target.value)}
+                    />
+                    <datalist id="chile-comunas-list">
+                      {(selectedRegion?.sampleComunas ?? []).map((comuna) => (
+                        <option key={comuna} value={comuna} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="streetAddress"
+                      className="text-ink mb-1.5 block text-xs font-bold"
+                    >
+                      Dirección exacta (Calle y número, o nombre de Agencia/PickUp) *
+                    </label>
+                    <Input
+                      id="streetAddress"
+                      required
+                      placeholder="Ej. Av. Grecia 6540, Peñalolén / Av. Providencia 1234, Depto 502"
+                      value={streetAddress}
+                      onChange={(e) => setStreetAddress(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="addressNotes"
+                      className="text-ink mb-1.5 block text-xs font-bold"
+                    >
+                      Depto, casa, condominio o indicación para el repartidor (opcional)
+                    </label>
+                    <Input
+                      id="addressNotes"
+                      placeholder="Ej. Casa esquina, dejar en conserjería..."
+                      value={addressNotes}
+                      onChange={(e) => setAddressNotes(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {/* Resultados en vivo del Cotizador de Última Milla */}
+                <div className="border-border bg-surface-muted/40 rounded-[var(--radius-card)] border p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Navigation className="text-primary h-4 w-4 shrink-0" />
+                      <h3 className="font-display text-ink text-xs font-bold sm:text-sm">
+                        Tarifas calculadas desde Río Claro 1450, Peñalolén
+                      </h3>
+                    </div>
+                    <div className="text-ink-muted flex items-center gap-2 font-mono text-[11px]">
+                      {quoteLoading ? (
+                        <span className="text-primary inline-flex items-center gap-1 font-sans font-semibold">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          Calculando ruta...
+                        </span>
+                      ) : (
+                        <>
+                          {distanceKm !== null ? <span>Ruta ~{distanceKm} km ·</span> : null}
+                          <span>Peso est. {weightKg} kg</span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {quotes.length === 0 ? (
+                    <p className="text-ink-muted mt-3 text-xs">
+                      Selecciona tu región y escribe tu comuna para ver las alternativas de envío.
+                    </p>
+                  ) : (
+                    <div className="mt-3 space-y-2">
+                      {quotes.map((q) => {
+                        const isSelected = activeQuote?.id === q.id;
+                        return (
+                          <label
+                            key={q.id}
+                            className={`flex cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-control)] border p-3 transition-colors ${
+                              isSelected
+                                ? 'border-primary bg-surface ring-1 ring-primary'
+                                : 'border-border bg-surface/80 hover:bg-surface'
+                            }`}
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <input
+                                type="radio"
+                                name="shippingQuote"
+                                checked={isSelected}
+                                onChange={() => setSelectedQuoteId(q.id)}
+                                className="accent-primary mt-1"
+                              />
+                              <div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-ink text-xs font-bold">
+                                    {q.serviceTitle}
+                                  </span>
+                                  {q.badge ? (
+                                    <span className="bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[10px] font-bold">
+                                      {q.badge}
+                                    </span>
+                                  ) : null}
+                                </div>
+                                <span className="text-ink-muted mt-0.5 block text-[11px]">
+                                  {q.carrierName} · {q.etaLabel}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="shrink-0 text-right">
+                              {q.originalPriceClp && q.originalPriceClp > q.priceClp ? (
+                                <span className="text-ink-muted block font-mono text-[10px] line-through">
+                                  {formatClp(q.originalPriceClp)}
+                                </span>
+                              ) : null}
+                              <span className="text-ink font-mono text-sm font-extrabold">
+                                {q.priceClp === 0 ? 'GRATIS' : formatClp(q.priceClp)}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </section>
@@ -896,10 +996,10 @@ export function CheckoutView({
                   },
                   {
                     code: 'PAY_AT_COUNTER' as const,
-                    title: 'Pago presencial al retirar en mesón',
-                    desc: 'Paga con tarjeta o efectivo directamente en la farmacia.',
+                    title: 'Pago presencial al retirar en mesón (Tarjeta / NFC / Efectivo)',
+                    desc: 'Disponible retirando en Río Claro 1450 (Local 5), Peñalolén.',
                     badge: 'Solo Retiro',
-                    enabled: deliveryMethod === 'STORE_PICKUP',
+                    enabled: fulfillmentMode === 'STORE_PICKUP',
                   },
                 ] as const
               )
@@ -933,7 +1033,6 @@ export function CheckoutView({
                 ))}
             </div>
 
-            {/* Panel de ayuda con tarjetas oficiales de prueba Transbank cuando está en modo integración */}
             {paymentMethod === 'WEBPAY_PLUS' && paymentGatewayEnv === 'integration' ? (
               <div className="border-border bg-surface-muted/60 mt-4 rounded-[var(--radius-control)] border p-4 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1052,15 +1151,13 @@ export function CheckoutView({
                 <dt className="text-ink-muted">Subtotal ({items.length} líneas)</dt>
                 <dd className="text-ink font-mono font-semibold">{formatClp(subtotalClp)}</dd>
               </div>
-              <div className="flex justify-between">
-                <dt className="text-ink-muted">
-                  {deliveryMethod === 'STORE_PICKUP'
-                    ? 'Retiro en mesón'
-                    : deliveryMethod === 'LOCAL_DELIVERY'
-                      ? 'Despacho RM'
-                      : `Envío ${COURIER_LABELS[courierPartner]}`}
+              <div className="flex justify-between gap-2">
+                <dt className="text-ink-muted truncate">
+                  {fulfillmentMode === 'STORE_PICKUP'
+                    ? 'Retiro Peñalolén'
+                    : (activeQuote?.carrierName ?? 'Despacho calculado')}
                 </dt>
-                <dd className="text-primary font-mono font-semibold">
+                <dd className="text-primary shrink-0 font-mono font-semibold">
                   {shippingClp === 0 ? 'GRATIS' : formatClp(shippingClp)}
                 </dd>
               </div>
@@ -1107,8 +1204,8 @@ export function CheckoutView({
             <div className="text-ink-muted mt-4 flex items-start gap-2 text-[11px] leading-relaxed">
               <ShieldCheck className="text-primary mt-0.5 h-4 w-4 shrink-0" />
               <span>
-                Transacción protegida bajo estándar TLS / PCI-DSS con redirección directa a
-                Transbank y respaldo farmacéutico.
+                Sucursal establecida en Río Claro 1450 (Local 5), Peñalolén · Fono +56 2 2845 8189 ·
+                Pago seguro TLS / Webpay Plus.
               </span>
             </div>
           </div>

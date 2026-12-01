@@ -8,6 +8,7 @@ import {
   generateOrderNumber,
   type SavedOrderRecord,
 } from '@/lib/orders/whatsapp-order';
+import { calculateShippingQuotes } from '@/lib/shipping/quote-engine';
 
 const orderItemSchema = z.object({
   variantId: z.string().min(1),
@@ -42,6 +43,8 @@ const createOrderSchema = z
       .min(8, 'Ingresa un teléfono o WhatsApp de contacto válido.'),
     customerEmail: z.string().trim().email('Ingresa un correo electrónico válido.'),
     deliveryMethod: z.enum(['STORE_PICKUP', 'LOCAL_DELIVERY', 'NATIONAL_COURIER']),
+    shippingQuoteId: z.string().trim().optional(),
+    shippingServiceLabel: z.string().trim().max(140).optional(),
     courierPartner: z.enum(['STARKEN', 'BLUE_EXPRESS']).optional(),
     courierDestinationType: z.enum(['DOMICILIO', 'SUCURSAL']).optional(),
     regionCode: z.string().trim().optional(),
@@ -82,13 +85,6 @@ const createOrderSchema = z
         });
       }
     }
-    if (data.deliveryMethod === 'NATIONAL_COURIER' && !data.courierPartner) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['courierPartner'],
-        message: 'Elige Starken o Blue Express para tu envío regional.',
-      });
-    }
   });
 
 export async function POST(request: Request) {
@@ -114,13 +110,36 @@ export async function POST(request: Request) {
       (acc, item) => acc + item.unitPriceClp * item.quantity,
       0,
     );
-    const effectiveRegionCode =
-      data.deliveryMethod === 'LOCAL_DELIVERY' ? 'RM' : data.regionCode;
-    const shippingClp = calculateShippingClp(
-      data.deliveryMethod,
-      subtotalClp,
-      effectiveRegionCode,
-    );
+    const totalUnits = data.items.reduce((acc, item) => acc + item.quantity, 0);
+
+    let shippingClp = 0;
+    let resolvedServiceLabel = data.shippingServiceLabel;
+    const effectiveRegionCode = data.regionCode;
+
+    if (data.deliveryMethod !== 'STORE_PICKUP' && effectiveRegionCode && data.comunaName) {
+      const quoteResult = await calculateShippingQuotes({
+        regionCode: effectiveRegionCode,
+        comunaName: data.comunaName,
+        streetAddress: data.streetAddress,
+        subtotalClp,
+        totalUnits,
+      });
+      const matched = data.shippingQuoteId
+        ? quoteResult.quotes.find((q) => q.id === data.shippingQuoteId)
+        : quoteResult.quotes[0];
+
+      if (matched) {
+        shippingClp = matched.priceClp;
+        resolvedServiceLabel = `${matched.serviceTitle} (${matched.etaLabel})`;
+      } else {
+        shippingClp = calculateShippingClp(
+          data.deliveryMethod,
+          subtotalClp,
+          effectiveRegionCode,
+        );
+      }
+    }
+
     const totalClp = subtotalClp + shippingClp;
     const orderNumber = generateOrderNumber();
     const createdAt = new Date().toISOString();
@@ -146,7 +165,7 @@ export async function POST(request: Request) {
               `Cliente: ${data.customerName}`,
               `Tel: ${data.customerPhone}`,
               `Pago: ${data.paymentMethod}`,
-              data.courierPartner ? `Courier: ${data.courierPartner}` : null,
+              resolvedServiceLabel ? `Servicio: ${resolvedServiceLabel}` : null,
               data.comunaName ? `Comuna: ${data.comunaName}` : null,
               data.streetAddress ? `Dirección: ${data.streetAddress}` : null,
               data.orderNotes ? `Nota: ${data.orderNotes}` : null,
@@ -157,7 +176,6 @@ export async function POST(request: Request) {
         });
         persistedInDb = true;
       } catch {
-        // Fallback sin interrumpir la compra si la BD aún no tiene migraciones aplicadas
         persistedInDb = false;
       }
     }
@@ -165,6 +183,8 @@ export async function POST(request: Request) {
     const record: SavedOrderRecord = {
       ...data,
       customerRut: formattedRut,
+      shippingServiceLabel: resolvedServiceLabel,
+      quotedShippingClp: shippingClp,
       regionCode: effectiveRegionCode,
       regionName: regionObj?.name ?? null,
       orderNumber,
@@ -183,7 +203,7 @@ export async function POST(request: Request) {
           body: JSON.stringify(record),
         });
       } catch {
-        // Webhook opcional hacia planilla Ventas/Clientes
+        // Webhook opcional
       }
     }
 

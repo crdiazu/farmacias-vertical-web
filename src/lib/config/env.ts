@@ -15,6 +15,16 @@ const envSchema = z.object({
   TBK_API_KEY_SECRET: z.string().optional(),
   FLOW_API_KEY: z.string().optional(),
   FLOW_SECRET_KEY: z.string().optional(),
+  PHARMACY_ORIGIN_ADDRESS: z
+    .string()
+    .default('Río Claro 1450, Local 5, Peñalolén, Región Metropolitana, Chile'),
+  PHARMACY_ORIGIN_LAT: z.coerce.number().default(-33.4725),
+  PHARMACY_ORIGIN_LNG: z.coerce.number().default(-70.5332),
+  UBER_DIRECT_CLIENT_ID: z.string().optional(),
+  UBER_DIRECT_CLIENT_SECRET: z.string().optional(),
+  UBER_DIRECT_CUSTOMER_ID: z.string().optional(),
+  SHIPIT_EMAIL: z.string().optional(),
+  SHIPIT_API_TOKEN: z.string().optional(),
 });
 
 export type RegulatoryMode = 'PRE_ISP' | 'FULL_ISP';
@@ -55,6 +65,16 @@ export function getAppConfig() {
     TBK_API_KEY_SECRET: process.env.TBK_API_KEY_SECRET,
     FLOW_API_KEY: process.env.FLOW_API_KEY,
     FLOW_SECRET_KEY: process.env.FLOW_SECRET_KEY,
+    PHARMACY_ORIGIN_ADDRESS:
+      process.env.PHARMACY_ORIGIN_ADDRESS ||
+      'Río Claro 1450, Local 5, Peñalolén, Región Metropolitana, Chile',
+    PHARMACY_ORIGIN_LAT: process.env.PHARMACY_ORIGIN_LAT || -33.4725,
+    PHARMACY_ORIGIN_LNG: process.env.PHARMACY_ORIGIN_LNG || -70.5332,
+    UBER_DIRECT_CLIENT_ID: process.env.UBER_DIRECT_CLIENT_ID,
+    UBER_DIRECT_CLIENT_SECRET: process.env.UBER_DIRECT_CLIENT_SECRET,
+    UBER_DIRECT_CUSTOMER_ID: process.env.UBER_DIRECT_CUSTOMER_ID,
+    SHIPIT_EMAIL: process.env.SHIPIT_EMAIL,
+    SHIPIT_API_TOKEN: process.env.SHIPIT_API_TOKEN,
   });
 
   if (!parsed.success) {
@@ -73,6 +93,14 @@ export function getAppConfig() {
       TBK_API_KEY_SECRET: undefined,
       FLOW_API_KEY: undefined,
       FLOW_SECRET_KEY: undefined,
+      PHARMACY_ORIGIN_ADDRESS: 'Río Claro 1450, Local 5, Peñalolén, Región Metropolitana, Chile',
+      PHARMACY_ORIGIN_LAT: -33.4725,
+      PHARMACY_ORIGIN_LNG: -70.5332,
+      UBER_DIRECT_CLIENT_ID: undefined,
+      UBER_DIRECT_CLIENT_SECRET: undefined,
+      UBER_DIRECT_CUSTOMER_ID: undefined,
+      SHIPIT_EMAIL: undefined,
+      SHIPIT_API_TOKEN: undefined,
     };
   }
 
