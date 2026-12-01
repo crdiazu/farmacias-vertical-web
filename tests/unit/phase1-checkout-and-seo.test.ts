@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { GET as getGoogleShoppingFeed } from '@/app/feed/google-shopping.xml/route';
 import { SEED_CATEGORIES_FLAT, SEED_PRODUCTS } from '@/lib/data/seed-catalog';
 import {
   buildWhatsAppOrderMessage,
@@ -10,17 +11,29 @@ import {
 } from '@/lib/orders/whatsapp-order';
 import { getCategoryEditorialContent } from '@/lib/seo/category-editorial';
 
-describe('Fase 1: Catálogo Real, SEO/GEO Categorías y Checkout WhatsApp', () => {
-  it('incluye al menos 50 productos reales con fotografías locales existentes en public/products', () => {
+describe('Fase 1: Catálogo Real, Google Shopping XML, SEO/GEO Categorías y Checkout WhatsApp', () => {
+  it('incluye al menos 50 productos reales con fotografías limpias y descripciones completas', () => {
     const commercialProducts = SEED_PRODUCTS.filter((p) => p.saleCondition === 'NON_PHARMA');
     expect(commercialProducts.length).toBeGreaterThanOrEqual(50);
 
     for (const product of commercialProducts) {
       expect(product.isPlaceholder).toBe(false);
       expect(product.imageUrl.startsWith('/products/')).toBe(true);
+      expect(product.description.length).toBeGreaterThan(80);
+      expect(product.description).not.toContain('.fil Crema');
       const diskPath = path.join(process.cwd(), 'public', product.imageUrl);
       expect(fs.existsSync(diskPath)).toBe(true);
     }
+  });
+
+  it('genera feed XML válido para Google Merchant Center excluyendo fármacos bloqueados PRE_ISP', async () => {
+    const response = await getGoogleShoppingFeed();
+    expect(response.status).toBe(200);
+    const xml = await response.text();
+    expect(xml).toContain('xmlns:g="http://base.google.com/ns/1.0"');
+    expect(xml).toContain('<g:id>FV-007</g:id>');
+    expect(xml).toContain('<g:id>FV-042</g:id>');
+    expect(xml).not.toContain('<g:id>FV-MED-001</g:id>');
   });
 
   it('genera texto SEO GEO y exactamente 10 preguntas frecuentes para cada categoría', () => {
@@ -72,7 +85,7 @@ describe('Fase 1: Catálogo Real, SEO/GEO Categorías y Checkout WhatsApp', () =
           variantId: 'var-fv-003',
           productId: 'prod-fv-003',
           slug: 'eucerin-hyaluron-filler-epigenetic-serum-30ml',
-          name: 'Eucerin Hyaluron-Filler Epigenetic Serum 30ml',
+          name: 'Eucerin Hyaluron-Filler Epigenetic Serum Antiedad 30 mL',
           variantLabel: 'Frasco 30 mL',
           brandName: 'Eucerin',
           unitPriceClp: 45990,
@@ -87,7 +100,7 @@ describe('Fase 1: Catálogo Real, SEO/GEO Categorías y Checkout WhatsApp', () =
     expect(msg).toContain('FV-20261130-4821');
     expect(msg).toContain('Starken');
     expect(msg).toContain('Ovalle, Coquimbo');
-    expect(msg).toContain('Eucerin Hyaluron-Filler Epigenetic Serum 30ml');
+    expect(msg).toContain('Eucerin Hyaluron-Filler Epigenetic Serum Antiedad 30 mL');
 
     const url = buildWhatsAppUrl('56900000000', msg);
     expect(url.startsWith('https://wa.me/56949438288?text=')).toBe(true);
