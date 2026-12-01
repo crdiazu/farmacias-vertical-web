@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AddToCartSingle } from '@/components/catalog/AddToCartSingle';
 import { ProductCard } from '@/components/catalog/ProductCard';
+import { ShareButton } from '@/components/engagement/ShareButton';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { AccordionItem } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +30,6 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const config = getAppConfig();
   const repo = getCatalogRepository();
   const product = await repo.getProductBySlug(slug);
 
@@ -40,11 +40,7 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
   const priceFormatted = formatClp(product.defaultVariant.priceClp);
   const brandLabel = product.brand?.name ? `${product.brand.name} · ` : '';
   const metaTitle = `${product.name} — ${priceFormatted} en Chile`;
-  const metaDescription = `${product.description.slice(0, 155)} Compra en Farmacias Vertical (${priceFormatted} CLP) con retiro gratis en mesón o envío Starken y Blue Express a todo Chile.`;
-  const siteUrl = config.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  const fullImageUrl = product.imageUrl.startsWith('http')
-    ? product.imageUrl
-    : `${siteUrl}${product.imageUrl}`;
+  const metaDescription = `${product.description.slice(0, 155)} Compra en Farmacias Vertical (${priceFormatted} CLP) con retiro gratis en Peñalolén o envío Starken y Blue Express a todo Chile.`;
 
   return {
     title: metaTitle,
@@ -53,17 +49,17 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
       canonical: `/p/${product.slug}`,
     },
     openGraph: {
-      title: `${brandLabel}${product.name} | Farmacias Vertical`,
+      title: `${brandLabel}${product.name} — ${priceFormatted} | Farmacias Vertical`,
       description: metaDescription,
       url: `/p/${product.slug}`,
+      siteName: 'Farmacias Vertical',
       type: 'website',
       locale: 'es_CL',
-      images: [
-        {
-          url: fullImageUrl,
-          alt: product.imageAlt,
-        },
-      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${brandLabel}${product.name} — ${priceFormatted} | Farmacias Vertical`,
+      description: metaDescription,
     },
   };
 }
@@ -90,8 +86,8 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const directWspOrderHref = buildWhatsAppUrl(
     config.NEXT_PUBLIC_WHATSAPP_NUMBER,
     regCheck.allowed
-      ? `Hola *Farmacias Vertical*, quiero comprar:\n- 1x ${product.name} (${variant.label}, SKU ${variant.sku}) — ${formatClp(variant.priceClp)}\n¿Me indican disponibilidad para retiro en mesón o despacho Starken / Blue Express?`
-      : `Hola *Farmacias Vertical*, consulto disponibilidad en mesón presencial para: ${product.name} (${variant.label}).`,
+      ? `${productUrl}\n\nHola *Farmacias Vertical*, quiero comprar:\n- 1x ${product.name} (${variant.label}, SKU ${variant.sku}) — ${formatClp(variant.priceClp)}\n¿Me indican disponibilidad para retiro en Peñalolén o despacho Starken / Blue Express?`
+      : `${productUrl}\n\nHola *Farmacias Vertical*, consulto disponibilidad en mesón presencial para: ${product.name} (${variant.label}).`,
   );
 
   const productFaqs = [
@@ -356,7 +352,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
               <p className="text-ink-muted mt-1">{regCheck.helperText}</p>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
+            <div className="mt-5 flex flex-wrap gap-2.5">
               {regCheck.allowed ? (
                 <>
                   <AddToCartSingle
@@ -398,6 +394,17 @@ export default async function ProductPage({ params }: ProductPageProps) {
                   Consultar disponibilidad en mesón
                 </a>
               )}
+
+              <ShareButton
+                label="Compartir"
+                align="left"
+                title={`${product.name} — ${formatClp(variant.priceClp)}`}
+                text={`Mira ${product.name} (${variant.label}) a ${formatClp(
+                  variant.priceClp,
+                )} en Farmacias Vertical:`}
+                url={`/p/${product.slug}`}
+                className="[&>button]:h-11"
+              />
             </div>
 
             <div className="border-border mt-4 grid gap-2 border-t pt-4 text-xs sm:grid-cols-2">

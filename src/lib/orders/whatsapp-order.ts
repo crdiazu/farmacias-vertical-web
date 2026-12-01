@@ -130,8 +130,18 @@ export function sanitizeWhatsAppPhone(rawPhone: string): string {
   return digits;
 }
 
-export function buildWhatsAppOrderMessage(order: SavedOrderRecord): string {
+export function buildWhatsAppOrderMessage(
+  order: SavedOrderRecord,
+  siteOrigin = 'https://farmacias-vertical-web.vercel.app',
+): string {
+  const cleanOrigin = siteOrigin.replace(/\/$/, '');
+  const primaryLink = order.items[0]?.slug
+    ? `${cleanOrigin}/p/${order.items[0].slug}`
+    : cleanOrigin;
+
   const lines: string[] = [
+    primaryLink,
+    '',
     `*NUEVO PEDIDO WEB — FARMACIAS VERTICAL*`,
     `Folio: *${order.orderNumber}*`,
     `Fecha: ${new Date(order.createdAt).toLocaleString('es-CL')}`,
@@ -202,14 +212,21 @@ export function buildWhatsAppOrderMessage(order: SavedOrderRecord): string {
 
 export function buildWhatsAppQuickCartMessage(
   items: Array<{
+    slug?: string;
     name: string;
     variantLabel: string;
     priceClp: number;
     quantity: number;
   }>,
   subtotalClp: number,
+  siteOrigin = 'https://farmacias-vertical-web.vercel.app',
 ): string {
+  const cleanOrigin = siteOrigin.replace(/\/$/, '');
+  const primaryLink = items[0]?.slug ? `${cleanOrigin}/p/${items[0].slug}` : cleanOrigin;
+
   const lines: string[] = [
+    primaryLink,
+    '',
     `Hola *Farmacias Vertical*, quiero realizar este pedido desde la tienda online:`,
     '',
   ];

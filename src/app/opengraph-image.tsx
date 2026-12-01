@@ -16,8 +16,8 @@ export default function HomeOpenGraphImage() {
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        padding: '60px 64px',
-        background: 'linear-gradient(135deg, #1F2A2E 0%, #1D7C8A 62%, #45ABB8 100%)',
+        padding: '58px 64px',
+        background: 'linear-gradient(135deg, #1F2A2E 0%, #1D7C8A 60%, #44AAB9 100%)',
         color: '#FFFFFF',
         fontFamily: 'sans-serif',
       }}
@@ -26,31 +26,49 @@ export default function HomeOpenGraphImage() {
         style={{
           display: 'flex',
           alignItems: 'center',
-          gap: '16px',
+          justifyContent: 'space-between',
         }}
       >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '62px',
+              height: '62px',
+              borderRadius: '16px',
+              backgroundColor: 'rgba(255,255,255,0.16)',
+              border: '2px solid rgba(255,255,255,0.32)',
+            }}
+          >
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+              <path d="M4 28L13 10L20 22L25 14L32 28H4Z" fill="#E0F7FA" />
+            </svg>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '30px', fontWeight: 800, letterSpacing: '-0.02em' }}>
+              FARMACIAS VERTICAL
+            </span>
+            <span style={{ fontSize: '16px', color: '#E0F7FA', letterSpacing: '0.08em' }}>
+              PRECIOS QUE ALIVIAN · DERMOCUIDADO Y BIENESTAR
+            </span>
+          </div>
+        </div>
+
         <div
           style={{
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '56px',
-            height: '56px',
-            borderRadius: '14px',
-            backgroundColor: 'rgba(255,255,255,0.16)',
-            border: '2px solid rgba(255,255,255,0.3)',
-            fontSize: '30px',
-            fontWeight: 900,
-            color: '#E0F7FA',
+            backgroundColor: 'rgba(255,255,255,0.14)',
+            border: '1px solid rgba(255,255,255,0.28)',
+            borderRadius: '999px',
+            padding: '10px 22px',
+            fontSize: '17px',
+            fontWeight: 700,
+            color: '#F8FAFC',
           }}
         >
-          ▲
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
-          <span style={{ fontSize: '28px', fontWeight: 800 }}>Farmacias Vertical</span>
-          <span style={{ fontSize: '16px', color: '#E0F7FA', letterSpacing: '0.06em' }}>
-            PRECIOS QUE ALIVIAN · SALUD Y DERMOCUIDADO
-          </span>
+          Río Claro 1450 (Local 5), Peñalolén
         </div>
       </div>
 
@@ -61,19 +79,22 @@ export default function HomeOpenGraphImage() {
             fontSize: '58px',
             fontWeight: 800,
             lineHeight: 1.08,
+            letterSpacing: '-0.02em',
           }}
         >
-          Tu farmacia cercana, ahora en línea.
+          Dermocosmética original y bienestar con precios que alivian.
         </div>
         <div
           style={{
             display: 'flex',
-            fontSize: '26px',
+            fontSize: '25px',
             color: '#F1F5F9',
-            maxWidth: '920px',
+            maxWidth: '980px',
+            lineHeight: 1.35,
           }}
         >
-          Dermocosmética, cuidado capilar, higiene, vitaminas y orientación farmacéutica en Chile.
+          Compra online con Webpay Plus, pedido rápido por WhatsApp, retiro gratis en Peñalolén y
+          despacho a las 16 regiones por Starken y Blue Express.
         </div>
       </div>
 
@@ -81,28 +102,28 @@ export default function HomeOpenGraphImage() {
         <div
           style={{
             display: 'flex',
-            backgroundColor: 'rgba(31,42,46,0.38)',
-            border: '1px solid rgba(255,255,255,0.22)',
+            backgroundColor: 'rgba(31,42,46,0.42)',
+            border: '1px solid rgba(255,255,255,0.24)',
             borderRadius: '999px',
-            padding: '10px 22px',
+            padding: '11px 24px',
             fontSize: '18px',
             fontWeight: 700,
           }}
         >
-          Retiro gratis en mesón
+          Retiro gratis · Estacionamiento
         </div>
         <div
           style={{
             display: 'flex',
-            backgroundColor: 'rgba(31,42,46,0.38)',
-            border: '1px solid rgba(255,255,255,0.22)',
+            backgroundColor: 'rgba(31,42,46,0.42)',
+            border: '1px solid rgba(255,255,255,0.24)',
             borderRadius: '999px',
-            padding: '10px 22px',
+            padding: '11px 24px',
             fontSize: '18px',
             fontWeight: 700,
           }}
         >
-          Despacho RM y Regiones
+          Envíos Starken y Blue Express
         </div>
         <div
           style={{
@@ -110,17 +131,15 @@ export default function HomeOpenGraphImage() {
             backgroundColor: '#FFFFFF',
             color: '#1F2A2E',
             borderRadius: '999px',
-            padding: '10px 22px',
+            padding: '11px 26px',
             fontSize: '18px',
             fontWeight: 800,
           }}
         >
-          farmaciasvertical.cl
+          Webpay Plus Activo
         </div>
       </div>
     </div>,
-    {
-      ...size,
-    },
+    { ...size },
   );
 }

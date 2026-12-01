@@ -97,6 +97,7 @@ describe('Fase 1: Catálogo Real, Google Shopping XML, SEO/GEO Categorías y Che
     };
 
     const msg = buildWhatsAppOrderMessage(sampleOrder);
+    expect(msg.startsWith('https://farmacias-vertical-web.vercel.app/p/')).toBe(true);
     expect(msg).toContain('FV-20261130-4821');
     expect(msg).toContain('Starken');
     expect(msg).toContain('Ovalle, Coquimbo');

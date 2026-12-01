@@ -205,18 +205,25 @@ export function CheckoutView({
     }
   };
 
+  const siteOrigin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://farmacias-vertical-web.vercel.app';
+
   const quickWhatsAppCartHref =
     items.length > 0
       ? buildWhatsAppUrl(
           whatsappNumber,
           buildWhatsAppQuickCartMessage(
             items.map((i) => ({
+              slug: i.slug,
               name: i.name,
               variantLabel: i.variantLabel,
               priceClp: i.priceClp,
               quantity: i.quantity,
             })),
             subtotalClp,
+            siteOrigin,
           ),
         )
       : '#';

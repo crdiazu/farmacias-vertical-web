@@ -36,18 +36,25 @@ export function CartDrawer({ whatsappNumber = '56949438288' }: CartDrawerProps) 
     Math.round((subtotalClp / FREE_RM_SHIPPING_THRESHOLD_CLP) * 100),
   );
 
+  const siteOrigin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://farmacias-vertical-web.vercel.app';
+
   const quickWhatsAppUrl =
     items.length > 0
       ? buildWhatsAppUrl(
           whatsappNumber,
           buildWhatsAppQuickCartMessage(
             items.map((item) => ({
+              slug: item.slug,
               name: item.name,
               variantLabel: item.variantLabel,
               priceClp: item.priceClp,
               quantity: item.quantity,
             })),
             subtotalClp,
+            siteOrigin,
           ),
         )
       : '#';

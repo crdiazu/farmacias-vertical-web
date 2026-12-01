@@ -7,6 +7,7 @@ import { BrandLogo } from '@/components/layout/BrandLogo';
 import { PredictiveSearch } from '@/components/layout/PredictiveSearch';
 import { MegaMenuDesktop } from '@/components/layout/MegaMenuDesktop';
 import { MobileNavAccordion } from '@/components/layout/MobileNavAccordion';
+import { ShareButton } from '@/components/engagement/ShareButton';
 import { useCart } from '@/components/cart/CartProvider';
 import { buttonVariants } from '@/components/ui/button';
 import type { CategoryNode } from '@/lib/repositories/interfaces/catalog';
@@ -51,6 +52,13 @@ export function Header({ categories }: HeaderProps) {
               <FileUp className="h-4 w-4" />
               Subir documento / receta
             </Link>
+
+            <ShareButton
+              label="Compartir"
+              variant="ghost"
+              align="right"
+              text="Mira el catálogo de Farmacias Vertical (Precios que alivian · Retiro en Peñalolén y envíos a todo Chile):"
+            />
 
             <Link
               href="/cuenta"

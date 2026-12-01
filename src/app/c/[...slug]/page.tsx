@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { CategorySeoFaqSection } from '@/components/catalog/CategorySeoFaqSection';
 import { ProductCard } from '@/components/catalog/ProductCard';
+import { ShareButton } from '@/components/engagement/ShareButton';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getAppConfig } from '@/lib/config/env';
 import { getCatalogRepository } from '@/lib/repositories';
@@ -161,7 +162,7 @@ export default async function CollectionPage({ params, searchParams }: Collectio
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {[
             ['featured', 'Destacados'],
             ['price-asc', 'Menor precio'],
@@ -180,6 +181,13 @@ export default async function CollectionPage({ params, searchParams }: Collectio
               {label}
             </Link>
           ))}
+          <ShareButton
+            label="Compartir"
+            title={`${categoryName} | Farmacias Vertical`}
+            text={`Explora ${categoryName} con precios que alivian en Farmacias Vertical:`}
+            url={`/c/${categoryPath}`}
+            className="[&>button]:h-8 [&>button]:rounded-full [&>button]:px-3"
+          />
         </div>
       </div>
 
