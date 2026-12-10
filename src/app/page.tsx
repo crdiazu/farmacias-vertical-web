@@ -24,21 +24,34 @@ export default async function HomePage() {
     '@context': 'https://schema.org',
     '@type': 'Pharmacy',
     name: config.NEXT_PUBLIC_SITE_NAME,
+    legalName: 'Farmaceutica Paulina Soraya Paz Albarrán Araneda EIRL',
+    taxID: '76.898.101-9',
     slogan: 'Precios que alivian',
     url: config.NEXT_PUBLIC_SITE_URL,
-    telephone: '+56 2 2845 8189',
-    areaServed: 'CL',
+    telephone: '+56 9 4807 8623',
+    email: 'contacto@farmaciasvertical.cl',
+    areaServed: ['La Reina', 'Peñalolén', 'Región Metropolitana', 'Chile'],
     priceRange: 'CLP',
     currenciesAccepted: 'CLP',
-    paymentAccepted: 'Efectivo, Redcompra Débito, Tarjetas de Crédito, NFC sin contacto, Webpay Plus, Transferencia',
+    paymentAccepted:
+      'Efectivo, Redcompra Débito, Tarjetas de Crédito, Getnet Santander, NFC sin contacto, Transferencia',
     isAccessibleForFree: true,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: 'Río Claro 1450, Local 5',
-      addressLocality: 'Peñalolén',
-      addressRegion: 'Región Metropolitana',
-      addressCountry: 'CL',
-    },
+    address: [
+      {
+        '@type': 'PostalAddress',
+        streetAddress: 'Av. Alcalde Fernando Castillo Velasco 8509, Local 6A',
+        addressLocality: 'La Reina',
+        addressRegion: 'Región Metropolitana',
+        addressCountry: 'CL',
+      },
+      {
+        '@type': 'PostalAddress',
+        streetAddress: 'Río Claro 1450, Local 5',
+        addressLocality: 'Peñalolén',
+        addressRegion: 'Región Metropolitana',
+        addressCountry: 'CL',
+      },
+    ],
     geo: {
       '@type': 'GeoCoordinates',
       latitude: -33.4725,
@@ -49,7 +62,7 @@ export default async function HomePage() {
         '@type': 'OpeningHoursSpecification',
         dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         opens: '09:00',
-        closes: '21:30',
+        closes: '21:00',
       },
       {
         '@type': 'OpeningHoursSpecification',
@@ -59,11 +72,21 @@ export default async function HomePage() {
       },
     ],
     amenityFeature: [
-      { '@type': 'LocationFeatureSpecification', name: 'Estacionamiento gratuito', value: true },
-      { '@type': 'LocationFeatureSpecification', name: 'Acceso universal accesible', value: true },
-      { '@type': 'LocationFeatureSpecification', name: 'Despacho a domicilio y regiones', value: true },
+      {
+        '@type': 'LocationFeatureSpecification',
+        name: 'Retiro gratuito en mesón (48 hrs)',
+        value: true,
+      },
+      {
+        '@type': 'LocationFeatureSpecification',
+        name: 'Despacho a domicilio y regiones',
+        value: true,
+      },
     ],
-    sameAs: ['https://www.instagram.com/farmaciasvertical/'],
+    sameAs: [
+      'https://www.instagram.com/farmaciasvertical/',
+      'https://www.facebook.com/farmaciasvertical/',
+    ],
   };
 
   return (

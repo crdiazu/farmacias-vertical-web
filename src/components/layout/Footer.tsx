@@ -49,39 +49,59 @@ export function Footer() {
           <div className="space-y-3.5">
             <BrandLogo variant="dark" />
             <p className="text-sm leading-relaxed text-slate-300">
-              <strong>Precios que alivian.</strong> Farmacia establecida en Peñalolén con
-              dermocosmética original, bienestar, despacho a todo Chile y orientación farmacéutica.
+              <strong>Precios que alivian.</strong> Farmacia independiente en La Reina y Peñalolén
+              con dermocosmética original, cuidado personal, bienestar y atención farmacéutica
+              cercana.
             </p>
             <div className="space-y-2 rounded-lg border border-slate-700 bg-slate-900/60 p-3.5 text-xs text-slate-300">
               <p className="flex items-start gap-1.5 font-semibold text-white">
                 <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <span>Río Claro 1450 (Local 5), Peñalolén</span>
+                <span>
+                  Local 1 (La Reina): Av. Alcalde Fernando Castillo Velasco 8509, Local 6A
+                </span>
+              </p>
+              <p className="flex items-start gap-1.5 font-semibold text-white">
+                <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
+                <span>Local 2 (Peñalolén): Río Claro 1450, Local 5</span>
               </p>
               <p className="flex items-start gap-1.5">
                 <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300" />
                 <span>
-                  Lun–Sáb 09:00 a 21:30 hrs
+                  Lun–Sáb 09:00 a 21:00 hrs
                   <br />
                   Domingo 11:00 a 18:00 hrs
                 </span>
               </p>
               <p className="flex items-center gap-1.5">
                 <PhoneCall className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                <a href="tel:+56228458189" className="font-mono font-semibold text-white hover:underline">
-                  +56 2 2845 8189
+                <a
+                  href="tel:+56948078623"
+                  className="font-mono font-semibold text-white hover:underline"
+                >
+                  +56 9 4807 8623
                 </a>
+                <span className="text-slate-400">· contacto@farmaciasvertical.cl</span>
               </p>
               <p className="text-[11px] text-slate-400">
-                Estacionamiento gratuito · Acceso universal accesible · Pago tarjetas y NFC
+                Retiro gratuito en mesón (48 hrs) · Getnet Santander y tarjetas
               </p>
               <div className="flex flex-wrap items-center gap-3 pt-1">
+                <a
+                  href="https://www.google.com/maps/search/?api=1&query=Av.+Alcalde+Fernando+Castillo+Velasco+8509+La+Reina"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
+                >
+                  Mapa La Reina
+                  <ExternalLink className="h-3 w-3" />
+                </a>
                 <a
                   href="https://www.google.com/maps/search/?api=1&query=R%C3%ADo+Claro+1450+Local+5+Pe%C3%B1alol%C3%A9n"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-semibold text-sky-300 hover:underline"
                 >
-                  Cómo llegar
+                  Mapa Peñalolén
                   <ExternalLink className="h-3 w-3" />
                 </a>
                 <a
@@ -228,10 +248,11 @@ export function Footer() {
           <div className="flex items-start gap-2">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
             <p>
-              <strong>Transparencia Regulatoria ISP:</strong> Venta online habilitada para
-              dermocosmética, higiene y bienestar. La dispensación de medicamentos se realiza
-              exclusivamente en nuestro mesón presencial de Río Claro 1450 (Local 5), Peñalolén,
-              conforme al Decreto Supremo N° 466.
+              <strong>Transparencia Regulatoria ISP:</strong> Farmaceutica Paulina Soraya Paz
+              Albarrán Araneda EIRL (RUT 76.898.101-9). Venta online habilitada para dermocosmética,
+              higiene y bienestar. La dispensación de medicamentos se realiza exclusivamente en
+              nuestros mesones presenciales de La Reina y Peñalolén, conforme al Decreto Supremo N°
+              466.
             </p>
           </div>
           <p className="shrink-0">© {new Date().getFullYear()} Farmacias Vertical · Chile</p>
