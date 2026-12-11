@@ -31,4 +31,34 @@ describe('Adaptador Google Sheets CSV', () => {
       '/placeholders/insumos-higiene.svg',
     );
   });
+
+  it('soporta columnas Digital Twin WooCommerce, precios rebajados, Publicado=0 y enlaces de Google Drive', () => {
+    const csv = [
+      '"SKU","Tipo","Nombre","Publicado","Descripción corta","Descripción","En inventario?","Inventario","Precio rebajado","Precio normal","Categorías","Imágenes","Nombre del atributo 1","Valor(es) del atributo 1","Meta: _condicion_isp"',
+      '"FV-001","simple","Avene Cicalfate crema x 40 mL","1","Crema reparadora","Crema reparadora larga","1","12","7990","8990","Dermocosmética","https://drive.google.com/file/d/1AbCdEfGhIjKlMnOp/view?usp=sharing","Presentación","40 mL","Venta Libre"',
+      '"FV-002","simple","Producto Oculto","0","No publicar","No publicar","1","5","","15000","Dermocosmética","https://farmaciasvertical.cl/foto.jpg","Presentación","Unidad","Venta Libre"',
+      '"FV-003","simple","Amoxicilina 500mg","1","Antibiótico","Antibiótico receta","0","20","","4990","Medicamentos","https://farmaciasvertical.cl/amoxi.jpg","Presentación","21 cápsulas","Receta Simple"',
+    ].join('\n');
+
+    const products = parseInventoryCsv(csv);
+    expect(products).toHaveLength(2);
+
+    const avene = products[0]!;
+    expect(avene.name).toBe('Avene Cicalfate crema x 40 mL');
+    expect(avene.imageUrl).toBe('https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOp');
+    expect(avene.variants[0]).toEqual({
+      sku: 'FV-001',
+      label: '40 mL',
+      priceClp: 7990,
+      compareAtClp: 8990,
+      stock: 12,
+    });
+    expect(avene.saleCondition).toBe('NON_PHARMA');
+
+    const amoxi = products[1]!;
+    expect(amoxi.saleCondition).toBe('RX_SIMPLE');
+    expect(amoxi.variants[0]?.stock).toBe(0);
+    expect(amoxi.variants[0]?.priceClp).toBe(4990);
+    expect(amoxi.variants[0]?.compareAtClp).toBeNull();
+  });
 });

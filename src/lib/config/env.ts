@@ -5,7 +5,7 @@ const envSchema = z.object({
   NEXT_PUBLIC_SITE_NAME: z.string().default('Farmacias Vertical'),
   NEXT_PUBLIC_SITE_URL: z.string().default('http://localhost:3000'),
   STORE_REGULATORY_MODE: z.enum(['PRE_ISP', 'FULL_ISP']).default('PRE_ISP'),
-  CATALOG_PROVIDER: z.enum(['prisma', 'seed', 'shopify']).default('prisma'),
+  CATALOG_PROVIDER: z.enum(['prisma', 'seed', 'shopify', 'sheets']).default('prisma'),
   GOOGLE_SHEETS_CSV_URL: z.string().optional(),
   NEXT_PUBLIC_WHATSAPP_NUMBER: z.string().default('56948078623'),
   NEXT_PUBLIC_CHAT_PROVIDER: z.enum(['none', 'crisp', 'tawk', 'custom']).default('none'),
@@ -28,7 +28,7 @@ const envSchema = z.object({
 });
 
 export type RegulatoryMode = 'PRE_ISP' | 'FULL_ISP';
-export type CatalogProvider = 'prisma' | 'seed' | 'shopify';
+export type CatalogProvider = 'prisma' | 'seed' | 'shopify' | 'sheets';
 export type PaymentGatewayEnv = 'integration' | 'production';
 
 function resolveSiteUrl(): string {

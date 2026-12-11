@@ -16,6 +16,7 @@ const CATEGORY_PLACEHOLDER_MAP: Record<string, string> = {
 };
 
 const sheetRowSchema = z.object({
+  // Columnas clásicas
   Producto: z.string().optional(),
   Variantes: z.string().optional(),
   Categoría: z.string().optional(),
@@ -31,6 +32,23 @@ const sheetRowSchema = z.object({
   SKU: z.string().optional(),
   CondicionVenta: z.string().optional(),
   PrincipioActivo: z.string().optional(),
+  // Columnas WooCommerce Digital Twin (español)
+  Tipo: z.string().optional(),
+  Nombre: z.string().optional(),
+  Publicado: z.union([z.string(), z.number()]).optional(),
+  'Descripción corta': z.string().optional(),
+  'Descripcion corta': z.string().optional(),
+  'En inventario?': z.union([z.string(), z.number()]).optional(),
+  Inventario: z.union([z.string(), z.number()]).optional(),
+  'Precio rebajado': z.union([z.string(), z.number()]).optional(),
+  'Precio normal': z.union([z.string(), z.number()]).optional(),
+  Categorías: z.string().optional(),
+  Categorias: z.string().optional(),
+  Imágenes: z.string().optional(),
+  Imagenes: z.string().optional(),
+  'Nombre del atributo 1': z.string().optional(),
+  'Valor(es) del atributo 1': z.string().optional(),
+  'Meta: _condicion_isp': z.string().optional(),
 });
 
 export interface ParsedSheetVariant {
@@ -50,6 +68,8 @@ export interface ParsedSheetProduct {
   activeIngredient: string | null;
   saleCondition: SaleConditionCode;
   imageUrl: string;
+  images: string[];
+  shortDescription: string | null;
   description: string;
   variants: ParsedSheetVariant[];
 }
@@ -83,6 +103,18 @@ function resolveCategoryPath(categoryName: string): string {
   return 'dermocosmetica';
 }
 
+function normalizeGoogleDriveImageUrl(url: string): string {
+  const fileMatch = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+  if (fileMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
+  }
+  const openMatch = url.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+  if (openMatch?.[1]) {
+    return `https://lh3.googleusercontent.com/d/${openMatch[1]}`;
+  }
+  return url;
+}
+
 export function sanitizeProductImageUrl(rawUrl: string | undefined, categoryName: string): string {
   const normCategory = normalizeText(categoryName);
   const fallback =
@@ -96,15 +128,17 @@ export function sanitizeProductImageUrl(rawUrl: string | undefined, categoryName
     return trimmed;
   }
 
+  const normalized = normalizeGoogleDriveImageUrl(trimmed);
+
   const isBlockedReference = BLOCKED_REFERENCE_DOMAINS.some((domain) =>
-    trimmed.toLowerCase().includes(domain),
+    normalized.toLowerCase().includes(domain),
   );
   if (isBlockedReference) {
     return fallback;
   }
 
   try {
-    const parsed = new URL(trimmed);
+    const parsed = new URL(normalized);
     if (parsed.protocol === 'https:') {
       return parsed.toString();
     }
@@ -117,18 +151,30 @@ export function sanitizeProductImageUrl(rawUrl: string | undefined, categoryName
 
 function parseSaleCondition(raw: string | undefined, categoryName: string): SaleConditionCode {
   const norm = normalizeText(raw ?? '');
-  if (norm === 'otc_direct') return 'OTC_DIRECT';
-  if (norm === 'rx_simple') return 'RX_SIMPLE';
-  if (norm === 'rx_retained') return 'RX_RETAINED';
-  if (norm === 'rx_check_blocked') return 'RX_CHECK_BLOCKED';
+  if (norm === 'otc_direct' || norm.includes('venta directa') || norm === 'otc') {
+    return 'OTC_DIRECT';
+  }
+  if (norm === 'rx_simple' || norm.includes('receta simple')) return 'RX_SIMPLE';
+  if (norm === 'rx_retained' || norm.includes('receta retenida')) return 'RX_RETAINED';
+  if (norm === 'rx_check_blocked' || norm.includes('receta cheque')) return 'RX_CHECK_BLOCKED';
   if (normalizeText(categoryName).includes('medicamento')) return 'OTC_DIRECT';
   return 'NON_PHARMA';
 }
 
+function parseBooleanFlag(raw: string | number | undefined, defaultValue: boolean): boolean {
+  if (raw === undefined || raw === null) return defaultValue;
+  const s = String(raw).trim().toLowerCase();
+  if (!s) return defaultValue;
+  if (s === '0' || s === 'false' || s === 'no' || s === 'off') return false;
+  if (s === '1' || s === 'true' || s === 'si' || s === 'sí' || s === 'yes') return true;
+  return defaultValue;
+}
+
 /**
- * Parsea un CSV con el formato de Google Sheets usado por la farmacia
- * (`Producto`, `Variantes`, `Categoría`, `Foto del artículo`, `Precio`, `Stock`, `Descripción`).
- * Sanitiza automáticamente URLs externas bloqueadas del sitio de referencia.
+ * Parsea un CSV de Google Sheets tanto en formato clásico
+ * (`Producto`, `Variantes`, `Categoría`, `Foto del artículo`, `Precio`, `Stock`, `Descripción`)
+ * como en formato Digital Twin WooCommerce en español
+ * (`SKU`, `Nombre`, `Publicado`, `Precio normal`, `Precio rebajado`, `Inventario`, `Categorías`, `Imágenes`, `Meta: _condicion_isp`).
  */
 export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
   const parsed = Papa.parse<Record<string, unknown>>(csvText, {
@@ -146,21 +192,83 @@ export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
     if (!result.success) continue;
 
     const row = result.data;
-    const rawName = (row.Producto ?? '').trim();
+
+    // Si la columna Publicado existe y es 0/false/no, se omite el producto
+    if (!parseBooleanFlag(row.Publicado, true)) {
+      continue;
+    }
+
+    const rawName = (row.Nombre ?? row.Producto ?? '').trim();
     if (rawName) lastProductName = rawName;
     if (!lastProductName) continue;
 
-    const categoryName = (row['Categoría'] ?? row.Categoria ?? 'Dermocosmética').trim();
-    const variantLabel = (row.Variantes ?? 'Unidad').trim() || 'Unidad';
-    const priceClp = parseClpValue(row.Precio);
-    const compareAtRaw = parseClpValue(row.PrecioAnterior);
-    const compareAtClp = compareAtRaw > priceClp ? compareAtRaw : null;
-    const stock = Math.max(0, parseInt(String(row.Stock ?? '0').trim(), 10) || 0);
-    const description = (row['Descripción'] ?? row.Descripcion ?? '').trim();
-    const imageUrl = sanitizeProductImageUrl(row['Foto del artículo'] ?? row.Imagen, categoryName);
+    const rawCategory = (
+      row['Categorías'] ??
+      row.Categorias ??
+      row['Categoría'] ??
+      row.Categoria ??
+      'Dermocosmética'
+    ).trim();
+    // WooCommerce permite "Categoría > Subcategoría, Otra"; tomamos la primera categoría principal
+    const primaryCategorySegment =
+      rawCategory.split(',')[0]?.split('>')[0]?.trim() || 'Dermocosmética';
+
+    const variantLabel =
+      (row['Valor(es) del atributo 1'] ?? row.Variantes ?? 'Unidad').trim() || 'Unidad';
+
+    // Precios: si es formato WooCommerce, Precio rebajado es el precio vigente y Precio normal el compareAt
+    const regularPrice = parseClpValue(row['Precio normal']);
+    const salePrice = parseClpValue(row['Precio rebajado']);
+    let priceClp: number;
+    let compareAtClp: number | null;
+
+    if (regularPrice > 0 || salePrice > 0) {
+      if (salePrice > 0 && regularPrice > salePrice) {
+        priceClp = salePrice;
+        compareAtClp = regularPrice;
+      } else {
+        priceClp = salePrice > 0 ? salePrice : regularPrice;
+        compareAtClp = null;
+      }
+    } else {
+      priceClp = parseClpValue(row.Precio);
+      const compareAtRaw = parseClpValue(row.PrecioAnterior);
+      compareAtClp = compareAtRaw > priceClp ? compareAtRaw : null;
+    }
+
+    const inStockFlag = parseBooleanFlag(row['En inventario?'], true);
+    const rawStockValue = row.Inventario ?? row.Stock ?? '0';
+    const parsedStock = Math.max(0, parseInt(String(rawStockValue).trim(), 10) || 0);
+    const stock = inStockFlag ? parsedStock : 0;
+
+    const shortDescription = (row['Descripción corta'] ?? row['Descripcion corta'] ?? '').trim();
+    const description = (row['Descripción'] ?? row.Descripcion ?? shortDescription).trim();
+
+    const rawImagesField = (
+      row['Imágenes'] ??
+      row.Imagenes ??
+      row['Foto del artículo'] ??
+      row.Imagen ??
+      ''
+    ).trim();
+
+    const rawImageList = rawImagesField
+      ? rawImagesField
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      : [];
+
+    const sanitizedImages = rawImageList.map((url) =>
+      sanitizeProductImageUrl(url, primaryCategorySegment),
+    );
+    const imageUrl =
+      sanitizedImages[0] ?? sanitizeProductImageUrl(undefined, primaryCategorySegment);
+    const images = sanitizedImages.length > 0 ? sanitizedImages : [imageUrl];
 
     const slug = slugify(lastProductName) || `producto-${rowIndex}`;
     const sku = (row.SKU ?? `GS-${slug.slice(0, 18).toUpperCase()}-${rowIndex}`).trim();
+    const saleConditionRaw = row['Meta: _condicion_isp'] ?? row.CondicionVenta;
 
     const existing = grouped.get(slug);
     if (existing) {
@@ -171,12 +279,14 @@ export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
     grouped.set(slug, {
       slug,
       name: lastProductName,
-      categoryName,
-      categoryPath: resolveCategoryPath(categoryName),
+      categoryName: primaryCategorySegment,
+      categoryPath: resolveCategoryPath(primaryCategorySegment),
       brandName: row.Marca?.trim() || null,
       activeIngredient: row.PrincipioActivo?.trim() || null,
-      saleCondition: parseSaleCondition(row.CondicionVenta, categoryName),
+      saleCondition: parseSaleCondition(saleConditionRaw, primaryCategorySegment),
       imageUrl,
+      images,
+      shortDescription: shortDescription || null,
       description:
         description || 'Producto administrado desde planilla de inventario Farmacias Vertical.',
       variants: [{ sku, label: variantLabel, priceClp, compareAtClp, stock }],
@@ -186,13 +296,18 @@ export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
   return [...grouped.values()];
 }
 
-export async function fetchGoogleSheetsInventory(csvUrl: string): Promise<ParsedSheetProduct[]> {
+export async function fetchGoogleSheetsInventory(
+  csvUrl: string,
+  revalidateSeconds = 60,
+): Promise<ParsedSheetProduct[]> {
   const parsedUrl = new URL(csvUrl);
   if (parsedUrl.protocol !== 'https:') {
     throw new Error('GOOGLE_SHEETS_CSV_URL debe usar protocolo HTTPS.');
   }
 
-  const response = await fetch(parsedUrl.toString(), { cache: 'no-store' });
+  const response = await fetch(parsedUrl.toString(), {
+    next: { revalidate: revalidateSeconds },
+  });
   if (!response.ok) {
     throw new Error(`Error al obtener planilla CSV: HTTP ${response.status}`);
   }
