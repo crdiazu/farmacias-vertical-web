@@ -88,18 +88,94 @@ function parseClpValue(raw: string | number | undefined): number {
   return digits ? parseInt(digits, 10) : 0;
 }
 
-function resolveCategoryPath(categoryName: string): string {
-  const norm = normalizeText(categoryName);
-  if (norm.includes('dermo')) return 'dermocosmetica';
+function resolveCategoryPath(categoryName: string, productName = ''): string {
+  const norm = normalizeText(`${categoryName} ${productName}`);
+
+  // Dermocosmética (subcategorías específicas primero)
+  if (norm.includes('despigment') || norm.includes('mancha') || norm.includes('melasma')) {
+    return 'dermocosmetica/rostro/despigmentantes';
+  }
+  if (norm.includes('antiacne') || norm.includes('acne') || norm.includes('effaclar') || norm.includes('imperfeccion')) {
+    return 'dermocosmetica/rostro/antiacne';
+  }
+  if (norm.includes('limpieza') || norm.includes('micelar') || norm.includes('limpiador') || norm.includes('desmaquill')) {
+    return 'dermocosmetica/rostro/limpieza-facial';
+  }
+  if (norm.includes('antiedad') || norm.includes('arruga') || norm.includes('retinol') || norm.includes('hyaluron') || norm.includes('rejuvenec') || norm.includes('serum')) {
+    return 'dermocosmetica/rostro/antiedad';
+  }
+  if (norm.includes('solar') || norm.includes('fotoprotect') || norm.includes('fps') || norm.includes('spf')) {
+    if (norm.includes('corporal') || norm.includes('cuerpo')) {
+      return 'dermocosmetica/proteccion-solar/corporal';
+    }
+    return 'dermocosmetica/proteccion-solar/facial';
+  }
+  if (norm.includes('reparador') || norm.includes('cicalfate') || norm.includes('cicaplast') || norm.includes('corporal')) {
+    return 'dermocosmetica/cuerpo/reparadores';
+  }
+  if (norm.includes('rostro') || norm.includes('facial')) {
+    return 'dermocosmetica/rostro';
+  }
+  if (norm.includes('dermo')) {
+    return 'dermocosmetica';
+  }
+
+  // Cuidado Capilar
+  if (norm.includes('shampoo')) return 'cuidado-capilar/lavado-nutricion/shampoos';
+  if (norm.includes('acondicionador') || norm.includes('balsamo')) {
+    return 'cuidado-capilar/lavado-nutricion/acondicionadores';
+  }
+  if (norm.includes('oleo') || norm.includes('aceite capilar')) {
+    return 'cuidado-capilar/tratamientos/oleos';
+  }
+  if (norm.includes('anticaida') || norm.includes('caida')) {
+    return 'cuidado-capilar/tratamientos/anticaida';
+  }
   if (norm.includes('capilar')) return 'cuidado-capilar';
-  if (norm.includes('insumo') || norm.includes('higiene')) {
+
+  // Cuidado Personal e Insumos
+  if (norm.includes('espuma') || norm.includes('gel de afeitar')) {
+    return 'cuidado-personal/afeitado/espumas-geles';
+  }
+  if (norm.includes('afeit') || norm.includes('mach') || norm.includes('repuesto') || norm.includes('rasur')) {
+    return 'cuidado-personal/afeitado/maquinas-repuestos';
+  }
+  if (norm.includes('alcohol') || norm.includes('antisept') || norm.includes('higieniz')) {
+    return 'cuidado-personal/insumos-botiquin/antisepticos';
+  }
+  if (norm.includes('algodon') || norm.includes('torula') || norm.includes('gasa') || norm.includes('parche') || norm.includes('curacion')) {
+    return 'cuidado-personal/insumos-botiquin/curaciones';
+  }
+  if (norm.includes('insumo') || norm.includes('higiene') || norm.includes('botiquin')) {
     return 'cuidado-personal/insumos-botiquin';
   }
-  if (norm.includes('personal') || norm.includes('afeit')) return 'cuidado-personal';
-  if (norm.includes('vitamin') || norm.includes('suplement') || norm.includes('fitoterap')) {
+  if (norm.includes('personal')) return 'cuidado-personal';
+
+  // Vitaminas y Bienestar
+  if (norm.includes('magnesio')) return 'vitaminas-bienestar/vitaminas-minerales/magnesio';
+  if (norm.includes('vitamina')) return 'vitaminas-bienestar/vitaminas-minerales/vitaminas-c-d';
+  if (norm.includes('omega') || norm.includes('probiot')) {
+    return 'vitaminas-bienestar/fitoterapia-suplementos/omega-probioticos';
+  }
+  if (norm.includes('suplement') || norm.includes('fitoterap') || norm.includes('bienestar')) {
     return 'vitaminas-bienestar';
   }
+
+  // Medicamentos
+  if (norm.includes('analges') || norm.includes('paracetamol') || norm.includes('ibuprofeno')) {
+    return 'medicamentos/uso-frecuente/analgesicos';
+  }
+  if (norm.includes('respirat') || norm.includes('antialerg') || norm.includes('loratadina')) {
+    return 'medicamentos/uso-frecuente/respiratorio';
+  }
+  if (norm.includes('metabol') || norm.includes('diabet')) {
+    return 'medicamentos/cronicos/metabolico';
+  }
+  if (norm.includes('cardio') || norm.includes('presion') || norm.includes('losartan')) {
+    return 'medicamentos/cronicos/cardiovascular';
+  }
   if (norm.includes('medicamento') || norm.includes('isp')) return 'medicamentos';
+
   return 'dermocosmetica';
 }
 
@@ -280,7 +356,7 @@ export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
       slug,
       name: lastProductName,
       categoryName: primaryCategorySegment,
-      categoryPath: resolveCategoryPath(primaryCategorySegment),
+      categoryPath: resolveCategoryPath(rawCategory, lastProductName),
       brandName: row.Marca?.trim() || null,
       activeIngredient: row.PrincipioActivo?.trim() || null,
       saleCondition: parseSaleCondition(saleConditionRaw, primaryCategorySegment),
