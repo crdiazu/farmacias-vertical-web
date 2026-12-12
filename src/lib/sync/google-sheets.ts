@@ -191,9 +191,18 @@ function normalizeGoogleDriveImageUrl(url: string): string {
   return url;
 }
 
-export function sanitizeProductImageUrl(rawUrl: string | undefined, categoryName: string): string {
+export function sanitizeProductImageUrl(
+  rawUrl: string | undefined,
+  categoryName: string,
+  sku?: string,
+): string {
   const normCategory = normalizeText(categoryName);
+  const skuFallback =
+    sku && /^FV-\d{3}$/i.test(sku.trim())
+      ? `/products/${sku.trim().toLowerCase()}.jpg`
+      : null;
   const fallback =
+    skuFallback ??
     Object.entries(CATEGORY_PLACEHOLDER_MAP).find(([key]) => normCategory.includes(key))?.[1] ??
     '/placeholders/dermocosmetica.svg';
 
@@ -335,15 +344,15 @@ export function parseInventoryCsv(csvText: string): ParsedSheetProduct[] {
           .filter(Boolean)
       : [];
 
-    const sanitizedImages = rawImageList.map((url) =>
-      sanitizeProductImageUrl(url, primaryCategorySegment),
-    );
-    const imageUrl =
-      sanitizedImages[0] ?? sanitizeProductImageUrl(undefined, primaryCategorySegment);
-    const images = sanitizedImages.length > 0 ? sanitizedImages : [imageUrl];
-
     const slug = slugify(lastProductName) || `producto-${rowIndex}`;
     const sku = (row.SKU ?? `GS-${slug.slice(0, 18).toUpperCase()}-${rowIndex}`).trim();
+
+    const sanitizedImages = rawImageList.map((url) =>
+      sanitizeProductImageUrl(url, primaryCategorySegment, sku),
+    );
+    const imageUrl =
+      sanitizedImages[0] ?? sanitizeProductImageUrl(undefined, primaryCategorySegment, sku);
+    const images = sanitizedImages.length > 0 ? sanitizedImages : [imageUrl];
     const saleConditionRaw = row['Meta: _condicion_isp'] ?? row.CondicionVenta;
 
     const existing = grouped.get(slug);
@@ -387,6 +396,7 @@ export async function fetchGoogleSheetsInventory(
   if (!response.ok) {
     throw new Error(`Error al obtener planilla CSV: HTTP ${response.status}`);
   }
-  const csvText = await response.text();
+  const buffer = await response.arrayBuffer();
+  const csvText = new TextDecoder('utf-8').decode(buffer);
   return parseInventoryCsv(csvText);
 }
